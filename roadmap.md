@@ -172,3 +172,12 @@
 - [x] Reconcile 6.0032 reported credits versus 6.00245 Gateway logs; distinguish list prices from invoices.
 - [x] Deliver independent human-labeling sheet for all 19 pictures; labels remain required before candidate accuracy comparison.
 - [x] Stop for founder review; no production routing changes, regeneration, publication or paid held-out testing.
+
+## E1.2 accepted / E1.3 safety economics (Dec 1)
+- [x] Sol advances; Luna retained for later; Hydrogen removed; 171-call matrix cancelled; no more calibration.
+- [x] Blind human-review package delivered (zip); automatic outcomes removed from the workbook.
+- [ ] Founder blind labels — waiting on founder.
+- [ ] Sol 57-call screen (≤5.441808 credits) — waits on labels + separate execution approval.
+- [x] Safety-verification recommendation delivered (non-paid).
+- [ ] Safety pilot / Gateway moderation check / licensed dataset — waiting on founder approval.
+- Rule: future paid benchmarks retain provider prediction IDs and billing evidence.
