@@ -62,7 +62,7 @@ export async function replicateRun(model: ModelRow, prompt: string, refs: string
   }
 }
 
-async function replicateOnce(model: ModelRow, prompt: string, refs: string[]) {
+export async function replicateOnce(model: ModelRow, prompt: string, refs: string[]) {
   const lovable = process.env["LOVABLE_API_KEY"], key = process.env["REPLICATE_API_KEY"];
   if (!lovable || !key) throw new Error("Image making isn’t set up yet.");
   const headers = { Authorization: `Bearer ${lovable}`, "X-Connection-Api-Key": key, "Content-Type": "application/json", Prefer: "wait=55" };

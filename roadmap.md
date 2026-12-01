@@ -159,7 +159,8 @@
 - [x] Revised founder closure: 641/641 regressions, build OK, 30-day drawing price review expiry, fresh pinned-version/rate benchmark preflight, three-model/two-scenario bounded runner with private checkpoints; final acceptance and execution reports delivered. No paid execution/publication/model/Glow/microphone changes.
 - [x] Stage 1 planning uses the approved provisional $1/credit assumption, not verified billing: maximum 9.687 credits + $0.8904 drawing list dollars = $10.5774 estimated, within $15. Mock-only execution; no live adapter/test session activated.
 - [x] Separate pre-launch compliance checklist prepared; external replies do not block adult-only synthetic development.
-- [ ] Stage 1 paid execution/adapter activation and E1.1 publication — each waits on separate founder approval.
+- [x] Stage 1 executed Dec 1 (6 pictures, 0 retries, 2.2898 credits + $0.4452 list drawing; A/B/C sheets + key delivered).
+- [ ] E1.1 publication and Stage 2 — wait on founder approval.
 - [ ] Real-family pre-launch eligibility, privacy, consent, retention and contracts — waits on written provider/legal evidence; not an E1.1 development blocker.
 - [ ] New deep security review result — asynchronous scan pending; confirmed critical runtime findings must be addressed. Existing dependency assessment and setup/progression/art-link warnings remain tracked; broad remediation waits on founder scope.
 
