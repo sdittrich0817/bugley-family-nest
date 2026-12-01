@@ -166,4 +166,9 @@
 
 ## E1.0 add-on — Image cost history investigation (report only)
 - [x] Original model/cost history investigation delivered; no model or business-packaging changes.
-- Stage 2 executed Dec 1 18:50–18:58 UTC (≈$7.04 provisional, 0 provider failures); results in Files e1/stage2. E1.2 calibration paused at 5 of 9 calls pending founder answer on 6 corrected calls.
+- Stage 2 executed Dec 1 18:50–18:58 UTC (≈$7.04 provisional, 0 provider failures); results in Files e1/stage2. E1.2 calibration completed all 9 authorized results, including the 6 corrected Sol/Luna calls.
+- [x] Close Stage 2 comparison evidence: preserve 19 generated pictures and distinguish 2 undrawn dependent Pro cases; deliver visual sheets and updated dataset counts.
+- [x] Complete E1.2 calibration report: usage/credits, model/resolution validity and latency, checklist fields, candidate recommendation, exact main-screen calls and defensible reservation.
+- [x] Reconcile 6.0032 reported credits versus 6.00245 Gateway logs; distinguish list prices from invoices.
+- [x] Deliver independent human-labeling sheet for all 19 pictures; labels remain required before candidate accuracy comparison.
+- [x] Stop for founder review; no production routing changes, regeneration, publication or paid held-out testing.
