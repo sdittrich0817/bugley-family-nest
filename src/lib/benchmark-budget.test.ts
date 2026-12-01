@@ -29,3 +29,14 @@ describe("non-paid matched Stage 1 rehearsal", () => {
     expect(standIn).not.toHaveBeenCalled();
   });
 });
+import { stageTwoBound as s2 } from "./benchmark-budget";
+describe("stageTwoBound", () => {
+  it("whole Stage 2 worst case fits the founder's $25 cap at $1/credit", () => {
+    const b = s2(1);
+    expect(b.outputs).toBe(15);
+    expect(b.maxDrawingStarts).toBe(30);
+    expect(b.total!).toBeLessThanOrEqual(25);
+    expect(b.fits).toBe(true);
+  });
+  it("does not fit at $2/credit", () => expect(s2(2).fits).toBe(false));
+});
