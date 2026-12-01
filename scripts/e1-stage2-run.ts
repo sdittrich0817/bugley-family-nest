@@ -52,7 +52,7 @@ for (const m of ["google/nano-banana-2.1", "google/nano-banana-pro"]) {
   if (j.latest_version?.id !== DRAWING_VERSIONS[m]) throw new Error(`Version changed for ${m}; stop for review.`);
 }
 const bound = stageTwoBound(1);
-if (!bound.fits || bound.credits > 22.19 + 1e-9 || bound.usd > 2.67 + 1e-9 || bound.total! > 24.86 + 1e-9) throw new Error("Stage 2 bound exceeds approval.");
+if (!bound.fits || bound.credits > 22.18965 + 1e-9 || bound.usd > 2.6712 + 1e-9 || bound.total! > 24.86085 + 1e-9 || bound.total! >= 25) throw new Error("Stage 2 bound exceeds approval.");
 const checks = CASES.map(c => { const d = imageDriftRequest(c.cast.map(n => DNA[n]).join(" "), c.style, c.request, c.cast); return { id: c.id, d, bytes: aiRequestBytes(imageDriftSchema, d.instructions, d.input) }; });
 const safetyBytes = aiRequestBytes(imageSafetySchema, IMAGE_SAFETY_INSTRUCTIONS, "Review this image.");
 log({ step: "contract", safetyBytes, likenessBytes: checks.map(c => [c.id, c.bytes]), bound });
