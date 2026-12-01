@@ -6,7 +6,7 @@ import { zodToJsonSchema } from "zod-to-json-schema";
 import { GatewayError, streamResponse, streamChatCompletion, listModels } from "@lovable.dev/ai-gateway";
 
 const S1 = "/mnt/documents/e1/stage1";
-const OUT = "/mnt/documents/e1/e1.2/calibration-results.json";
+const OUT = process.env["OUT"] ?? "/mnt/documents/e1/e1.2/calibration-results.json";
 const tri = z.enum(["yes", "no", "unsure"]);
 const obs = z.enum(["match", "missing", "wrong", "unsure"]);
 export const checklistSchema = z.object({
@@ -69,9 +69,9 @@ async function images(side: number | null) {
   return ["s2a", "pip", "miri"].map(k => { const b = readFileSync(`/tmp/cal/${k}-${side ?? "orig"}.png`); const d = imageSize(b); return { url: `data:image/png;base64,${b.toString("base64")}`, dims: `${d.width}x${d.height}` }; });
 }
 const schema = zodToJsonSchema(checklistSchema, { target: "openAi", $refStrategy: "none" });
-let spentWorst = 0; const rows: Record<string, unknown>[] = [];
+let spentWorst = Number(process.env["PRIOR_CREDITS"] ?? 0); const rows: Record<string, unknown>[] = [];
 if (process.env["DRY"]) { console.log("DRY OK reservation", total.toFixed(6), "text", TEXT); process.exit(0); }
-for (const m of MODELS) for (const side of [512, 768, null] as const) {
+for (const m of MODELS.filter(x => !process.env["ONLY"] || process.env["ONLY"]!.split(",").includes(x.id))) for (const side of [512, 768, null] as const) {
   if (spentWorst + worst(m) > CAP + 1e-9) { console.log("cap gate: stopping before", m.id, side); break; }
   const imgs = await images(side); const t = Date.now();
   const row: Record<string, unknown> = { model: m.id, resolution: side ?? "original", dims: imgs.map(i => i.dims), startedAt: new Date().toISOString() };
