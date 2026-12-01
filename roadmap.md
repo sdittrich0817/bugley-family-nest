@@ -166,3 +166,4 @@
 
 ## E1.0 add-on — Image cost history investigation (report only)
 - [x] Original model/cost history investigation delivered; no model or business-packaging changes.
+- Stage 2 executed Dec 1 18:50–18:58 UTC (≈$7.04 provisional, 0 provider failures); results in Files e1/stage2. E1.2 calibration paused at 5 of 9 calls pending founder answer on 6 corrected calls.
