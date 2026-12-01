@@ -176,8 +176,10 @@
 ## E1.2 accepted / E1.3 safety economics (Dec 1)
 - [x] Sol advances; Luna retained for later; Hydrogen removed; 171-call matrix cancelled; no more calibration.
 - [x] Blind human-review package delivered (zip); automatic outcomes removed from the workbook.
-- [ ] Founder blind labels — waiting on founder.
-- [ ] Sol 57-call screen (≤5.441808 credits) — waits on labels + separate execution approval.
+- [x] Founder endorsed the preliminary AI-assisted labels for exploratory testing; they are not independent human ground truth.
+- [x] Execute and reconcile the frozen-label Sol screen (≤5.441808 credits): stopped without replay after 33/57 calls over 11/19 pictures; 1.22012 known credits plus one unknown-cost rejected call; no drawings or retries.
 - [x] Safety-verification recommendation delivered (non-paid).
-- [ ] Safety pilot / Gateway moderation check / licensed dataset — waiting on founder approval.
+- [ ] Verify moderation availability/pricing, source and label a licensed 30-item safety dataset, and execute the ≤6.8-credit pilot if every prerequisite is satisfied.
+- [ ] Report both experiments independently and stop for founder review; combined reservation ≤12.241808 credits, with no budget transfers.
+- [x] Document the approved AI-imperfection learning philosophy without changing production acceptance, recovery, refund or commercial rules.
 - Rule: future paid benchmarks retain provider prediction IDs and billing evidence.
