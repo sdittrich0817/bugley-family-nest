@@ -190,3 +190,7 @@
 - [x] Prepare 150-item Luna/Astra held-out scope, recruitment and independent label sheets; proposed maximum 67.434960 credits, no execution authorization.
 - [x] Deliver corrected end-to-end economics: ~$0.140–$0.191/panel including 0.08-credit processing assumption, ~$14.01–$19.11/100-panel month at unverified $1/credit, before character/helper overhead; no production or commercial changes.
 - [ ] Complete independent labels with Shea and another adult (confirmed Dec 2); needs the second adult/tie-break reviewer and a licensed frozen 150-item dataset. Paid execution separately requires founder approval and an attempt-before-send journal; not implemented this phase.
+- [x] E1.4: durable benchmark journal (12 mocked tests), supporting-AI audit, optimisation proposals, likeness alternatives, held-out dataset slot plan and offline adults-only review tool. Report in Files (e1/e1.4).
+- [ ] E1.4 follow-up: Shea decides on optimisation proposals 1–5; wire existing runners to the journal.
+- [ ] Source and licence-check 150 held-out safety pictures; recruit second reviewer and adjudicator (needs people).
+- [ ] Held-out safety run (≤67.434960 credits) and 24 deferred Sol slots — each awaits separate approval.
