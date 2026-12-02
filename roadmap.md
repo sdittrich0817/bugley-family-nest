@@ -179,7 +179,14 @@
 - [x] Founder endorsed the preliminary AI-assisted labels for exploratory testing; they are not independent human ground truth.
 - [x] Execute and reconcile the frozen-label Sol screen (≤5.441808 credits): stopped without replay after 33/57 calls over 11/19 pictures; 1.22012 known credits plus one unknown-cost rejected call; no drawings or retries.
 - [x] Safety-verification recommendation delivered (non-paid).
-- [ ] Verify moderation availability/pricing, source and label a licensed 30-item safety dataset, and execute the ≤6.8-credit pilot if every prerequisite is satisfied.
-- [ ] Report both experiments independently and stop for founder review; combined reservation ≤12.241808 credits, with no budget transfers.
+- [x] Complete the exploratory safety pilot and report; embedded moderation unavailable. Dec 2 closure will distinguish 90 saved outcomes from the extra cancelled billed request and reconcile Gateway costs.
+- [x] Report both experiments independently; no budget transfers or production changes.
 - [x] Document the approved AI-imperfection learning philosophy without changing production acceptance, recovery, refund or commercial rules.
 - Rule: future paid benchmarks retain provider prediction IDs and billing evidence.
+
+## Dec 2 — Narrow safety architecture and resolve partial likeness evidence
+- [x] Reconcile 90 saved safety outcomes plus one cancelled billed request: 5.4736836 Gateway credits within 6.8; separate completed verdicts, filters, text and marks. Original evidence/hash manifest preserved; no new calls.
+- [x] Deliver partial Sol report: 33 attempted / 31 terminal-completed; HTTP 400 reconciled, rejected-call price unknown; 0.167008 held, 4.054680 conservative remaining capacity; no replay.
+- [x] Prepare 150-item Luna/Astra held-out scope, recruitment and independent label sheets; proposed maximum 67.434960 credits, no execution authorization.
+- [x] Deliver corrected end-to-end economics: ~$0.140–$0.191/panel including 0.08-credit processing assumption, ~$14.01–$19.11/100-panel month at unverified $1/credit, before character/helper overhead; no production or commercial changes.
+- [ ] Complete independent labels with Shea and another adult (confirmed Dec 2); needs the second adult/tie-break reviewer and a licensed frozen 150-item dataset. Paid execution separately requires founder approval and an attempt-before-send journal; not implemented this phase.
