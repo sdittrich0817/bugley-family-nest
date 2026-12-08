@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { aiObject } from "@/lib/studio-ai.server";
 import { spendScope } from "./spend.server";
+import { allowedVerdictHit, rememberAllowedVerdict, type GuardEquivalence } from "./allowed-verdict.server";
 import { BLOCK_REPLY, DEFAULT_CHIPS, findFamilyName, quickPersonalCheck, type GuardDecision } from "@/lib/studio-guard";
 import { storyCoachingInstructions } from "./story";
 import { bugleyActions } from "@/lib/studio-actions";
@@ -48,12 +49,14 @@ export function guardChildText(sb: Sb, userId: string, child: { id: string; nick
 }
 async function guardChildTextRun(sb: Sb, userId: string, child: { id: string; nickname: string; age: number }, text: string, source: string): Promise<GuardResult> {
   const names = await familyNames(sb, userId);
+  const equivalent: GuardEquivalence = { family: userId, child: child.id, session: "request-local", words: text, policy: GUARD_INSTRUCTIONS(child.age), model: "openai/gpt-6-astra", context: JSON.stringify([child.age, [...names].sort()]), purpose: 'child_input', checks: 'family-name+personal-pattern+creative-input-v1' };
   let decision: GuardDecision | "error";
   let chips: string[] | undefined;
   const nameHit = findFamilyName(text, names);
   if (quickPersonalCheck(text, names)) decision = "personal_info";
+  else if (allowedVerdictHit(equivalent)) decision = "allowed";
   else {
-    const verdict = await aiObject(guardSchema, GUARD_INSTRUCTIONS(child.age), text);
+    const verdict = await aiObject(guardSchema, GUARD_INSTRUCTIONS(child.age), text, undefined, false, "input_safety");
     if (!verdict) decision = "error";
     else {
       decision = verdict.category === "ok" ? "allowed" : verdict.category;
@@ -73,6 +76,7 @@ async function guardChildTextRun(sb: Sb, userId: string, child: { id: string; ni
     const { error } = await a.from("parent_notifications").insert({ parent_id: userId, child_id: child.id, typed: text, starter });
     if (error) throw new Error('Bugley couldn’t notify your grown-up. Please try a made-up idea later.');
   }
+  rememberAllowedVerdict(equivalent, decision);
   return blocked === "allowed" ? { decision: "allowed", eventId: event.id } : { decision: blocked, reply, chips, eventId: event.id };
 }
 

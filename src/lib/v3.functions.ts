@@ -36,6 +36,8 @@ export const saveV3CharacterDraft = createServerFn({ method: "POST" }).middlewar
     const version = savedDraftVersion(row.details);
     return { id: data.id, saved, version, closed, conflict: saved || closed ? null : { description: row.body ?? "", styleKey: row.style_key ?? "cartoon", version } };
   };
+  const { aiWorkflow } = await import("./ai-attribution.server");
+  return aiWorkflow({ workflow: data.kind === 'comic' || !!data.comicId ? 'comic' : 'studio', activityId: data.comicId ?? data.id }, async () => {
   const old = await read();
   // Decided before the safety check, so an out-of-date save costs nothing and logs nothing.
   const decision = draftSaveDecision(old, data.base);
@@ -74,6 +76,7 @@ export const saveV3CharacterDraft = createServerFn({ method: "POST" }).middlewar
   }
   if (error) throw new Error("Your character idea couldn’t save. Try again.");
   return saved ? { id: data.id, saved: true, version: next, closed: false, conflict: null } : answer(await read(), false);
+  });
 });
 
 export const getV3CharacterDraft = createServerFn({ method: "POST" }).middleware([requireKidOrParentAuth]).inputValidator((i: unknown) => identity.parse(i)).handler(async ({ data, context }) => {
@@ -133,6 +136,8 @@ export const saveV3Idea = createServerFn({ method: "POST" }).middleware([require
     const project = row && (saved ? data.done : stage !== "idea") ? await loadWorkspace(context.supabase, context.userId, child.id, data.id) : null;
     return { id: data.id, saved, version, stage, conflict: saved || stage !== "idea" ? null : { idea, version }, project };
   };
+  const { aiWorkflow } = await import("./ai-attribution.server");
+  return aiWorkflow({ workflow: 'comic', activityId: data.id }, async () => {
   const old = await read();
   const decision = ci.ideaSaveDecision(old, data.base);
   // Decided before the safety check, so an out-of-date save costs nothing and logs nothing. A repeated
@@ -161,6 +166,7 @@ export const saveV3Idea = createServerFn({ method: "POST" }).middleware([require
     saved = (r.data?.length ?? 0) > 0;
   }
   return answer(await read(), saved);
+  });
 });
 
 /**
@@ -196,6 +202,8 @@ export const setV3IdeaPlan = createServerFn({ method: "POST" }).middleware([requ
 
 export const readV3Character = createServerFn({ method: "POST" }).middleware([requireKidOrParentAuth]).inputValidator((i: unknown) => z.object({ childId: z.string().uuid(), description: z.string().trim().min(2).max(600), help: z.boolean().default(false), writing: z.boolean().default(false) }).parse(i)).handler(async ({ data, context }) => {
   const s = await import("./studio.server"); const child = await s.loadChild(context.supabase, context.userId, data.childId);
+  const { aiWorkflow } = await import("./ai-attribution.server");
+  return aiWorkflow({ workflow: 'studio' }, async () => {
   const g = await s.guardChildText(context.supabase, context.userId, child, data.description, "character_details");
   if (g.decision !== "allowed") throw new Error(g.reply ?? "Try a made-up character.");
   const { aiObject } = await import("./studio-ai.server");
@@ -211,11 +219,14 @@ export const readV3Character = createServerFn({ method: "POST" }).middleware([re
     if (error) throw new Error("Bugley’s question couldn’t save. Try again.");
   }
   return out;
+  });
 });
 
 export const startV3Creation = createServerFn({ method: "POST" }).middleware([requireKidOrParentAuth]).inputValidator((i: unknown) => identity.extend({ kind: z.enum(["comic", "story", "picture"]), title: z.string().trim().max(80).default(""), count: v3Count, characterId: z.string().uuid(), genre: z.enum(COMIC_GENRES).optional(), environment }).parse(i)).handler(async ({ data, context }) => {
   if (!await familyHasAccess(context.supabase, context.userId, data.environment)) throw new Error(NAP);
   const s = await import("./studio.server"); const child = await s.loadChild(context.supabase, context.userId, data.childId);
+  const { aiWorkflow } = await import("./ai-attribution.server");
+  return aiWorkflow({ workflow: data.kind === 'comic' ? 'comic' : 'studio', activityId: data.id }, async () => {
   // A3.1: comics may start unnamed (named at the end); pictures and stories still need a title here.
   const pending = data.kind === "comic" && !data.title;
   if (!pending && !data.title) throw new Error("Give it a name first.");
@@ -236,12 +247,15 @@ export const startV3Creation = createServerFn({ method: "POST" }).middleware([re
   const { error } = await a.from("studio_creations").insert({ id: data.id, parent_id: context.userId, child_id: child.id, kind: data.kind, title: pending ? v3TempTitle(hero.title) : data.title, body: "", style_key: hero.style_key, details: details as never });
   if (error) throw new Error("Your creation couldn’t start. Your character is safe.");
   return (await import("./workspace.server")).loadWorkspace(context.supabase, context.userId, child.id, data.id);
+  });
 });
 
 /** Saved child words are never replaced by the optional sparks. */
 export const helpV3Scene = createServerFn({ method: "POST" }).middleware([requireKidOrParentAuth]).inputValidator((i: unknown) => identity.extend({ text: z.string().max(20000), itemId: z.string().uuid().optional(), help: z.boolean().default(false), writing: z.boolean().default(false) }).parse(i)).handler(async ({ data, context }) => {
   const s = await import("./studio.server"); const child = await s.loadChild(context.supabase, context.userId, data.childId);
   const p = await (await import("./workspace.server")).loadWorkspace(context.supabase, context.userId, child.id, data.id);
+  const { aiWorkflow } = await import("./ai-attribution.server");
+  return aiWorkflow({ workflow: p.kind === 'comic' ? 'comic' : 'studio', activityId: data.id }, async () => {
   const storyContext = p.kind === "story" ? storyCoachContext(p.details, data.itemId ?? "", data.text) : null;
   if (p.kind === "story" && !data.help && !data.writing && (p.details.followups ?? []).includes(data.itemId)) return { question: "", ideas: [] as string[], praise: "", tips: [] as { skill: string; tip: string }[] };
   const g = await s.guardChildText(context.supabase, context.userId, child, data.text.trim() || "Help with my adventure", "story");
@@ -262,6 +276,7 @@ export const helpV3Scene = createServerFn({ method: "POST" }).middleware([requir
     if (error) throw new Error("Bugley’s help couldn’t save. Try again.");
   }
   return out;
+  });
 });
 
 /** Presentation-only changes never generate art or spend Glow. */
@@ -305,6 +320,9 @@ export const paintV3Scene = createServerFn({ method: "POST" }).middleware([requi
   // A3.4.1: an idea-first comic draws only after its characters are confirmed.
   const pendingIdea = p.kind === "comic" ? (await import("./comic-idea")).ideaDrawProblem({ workspace: p.workspace }) : null;
   if (pendingIdea) throw new Error(pendingIdea);
+  const { aiWorkflow, markDelivery } = await import("./ai-attribution.server");
+  const { allowedVerdictWorkflow } = await import("./allowed-verdict.server");
+  return aiWorkflow({ workflow: p.kind === "comic" ? "comic" : "studio", activityId: p.id, ...(data.itemId ? { panelId: data.itemId } : {}), operationId: data.op, recovery: data.revision ? 'user_revision' : 'none' }, () => allowedVerdictWorkflow(async () => {
   const words = data.text ?? (p.kind === "picture" ? p.workspace.originalIdea : p.kind === "comic" ? item.description : item.text);
   if (!words?.trim()) throw new Error("Describe your scene first.");
   if (p.kind === "comic" && words.trim().length > cc.CHILD_SCENE_LIMIT) throw new Error(`Your scene is a little long for one picture. Can you make it shorter than ${cc.CHILD_SCENE_LIMIT} letters?`);
@@ -324,7 +342,7 @@ export const paintV3Scene = createServerFn({ method: "POST" }).middleware([requi
   if (data.revision) {
     const { aiObject } = await import("./studio-ai.server");
     // The planner only adds visual notes; the child's exact scene and change are sent separately.
-    const out = await aiObject(z.object({ description: z.string().max(600) }), "Produce short internal illustration notes only (what to adjust visually) for applying the child's requested change to the existing scene. Never contradict, drop or reword the child's scene or change; preserve everything not requested; same characters. Do not author story prose or dialogue.", JSON.stringify({ scene: p.kind === "comic" ? item.description || words : description, change: data.revision }));
+    const out = await aiObject(z.object({ description: z.string().max(600) }), "Produce short internal illustration notes only (what to adjust visually) for applying the child's requested change to the existing scene. Never contradict, drop or reword the child's scene or change; preserve everything not requested; same characters. Do not author story prose or dialogue.", JSON.stringify({ scene: p.kind === "comic" ? item.description || words : description, change: data.revision }), undefined, false, "planning");
     if (!out) throw new Error("Bugley couldn’t plan that change. Your original picture is safe.");
     if (p.kind === "comic") notes = out.description; else description = out.description;
   }
@@ -395,12 +413,15 @@ export const paintV3Scene = createServerFn({ method: "POST" }).middleware([requi
       const mem = await import("./comic-memory.server");
       await mem.withTimeout(mem.logRevisionCheck({ parentId: context.userId, childId: child.id, creationId: p.id, styleKey: p.styleKey, model: p.details.modelLock?.model ?? "unknown", before: prior, after: result.path, change: data.revision }), 15_000);
     }
+    try { await markDelivery(true); } catch { console.error("AI delivery attribution unavailable"); }
     return loadWorkspace(context.supabase, context.userId, child.id, p.id);
   } catch (e) {
     if (charged) { try { await (await import("./glow.server")).refundGlowOnce(context.supabase, context.userId, child.id, data.op, "Refund: revised scene could not save"); } catch { /* reported to admins inside refundGlowOnce */ } }
     await a.from("studio_creations").update({ details: { ...(await loadWorkspace(context.supabase, context.userId, child.id, p.id)).details, paintState: "failed" }, updated_at: new Date().toISOString() }).eq("id", p.id).eq("parent_id", context.userId).eq("child_id", child.id).eq("updated_at", claimedAt);
+    try { await markDelivery(false, charged); } catch { console.error("AI delivery attribution unavailable"); }
     throw e;
   }
+  }));
 });
 
 

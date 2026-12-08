@@ -19,6 +19,8 @@ export const createComic = createServerFn({ method: "POST" }).middleware([requir
   if (!(await familyHasAccess(context.supabase, context.userId, data.environment))) throw new Error(NAP);
   const s = await import("./studio.server");
   const child = await s.loadChild(context.supabase, context.userId, data.childId);
+  const { aiWorkflow } = await import("./ai-attribution.server");
+  return aiWorkflow({ workflow: "comic" }, async () => {
   const guard = await s.guardChildText(context.supabase, context.userId, child, data.title, "comic_title");
   if (guard.decision !== "allowed") throw new Error(guard.reply ?? "Try a made-up title.");
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -35,6 +37,7 @@ export const createComic = createServerFn({ method: "POST" }).middleware([requir
   if (error) throw new Error("We couldn’t start that comic.");
   const { loadComic } = await import("./comic.server");
   return loadComic(context.supabase, context.userId, child.id, id);
+  });
 });
 
 const browserPage = comicPageSchema.extend({ panels: z.array(z.object({ id: z.string().uuid(), description: z.string().max(600), angle: comicPageSchema.shape.panels.element.shape.angle, layers: z.array(layerSchema).max(12) })).min(1).max(6) });
@@ -48,6 +51,9 @@ export const editComic = createServerFn({ method: "POST" }).middleware([requireK
   const { loadComic, persistComic } = await import("./comic.server");
   const child = await s.loadChild(context.supabase, context.userId, data.childId);
   const comic = await loadComic(context.supabase, context.userId, child.id, data.id);
+  const { aiWorkflow, markDelivery } = await import("./ai-attribution.server");
+  const { allowedVerdictWorkflow } = await import("./allowed-verdict.server");
+  return aiWorkflow({ workflow: 'comic', activityId: comic.id, ...(data.panelId ? { panelId: data.panelId } : {}) }, () => allowedVerdictWorkflow(async () => {
   if (comic.data.finished && !["dialogue", "layers", "reopen"].includes(data.action)) throw new Error("This comic is finished. You can read it in your album.");
   const { recordVersion, popVersion } = await import("./versions.server");
   const check = async (text: string) => {
@@ -167,5 +173,7 @@ export const editComic = createServerFn({ method: "POST" }).middleware([requireK
     comic.data.finished = true;
   }
   await persistComic(context.userId, child.id, comic);
+  if (['sketch', 'final', 'cover'].includes(data.action)) { try { await markDelivery(true); } catch { console.error('AI delivery attribution unavailable'); } }
   return loadComic(context.supabase, context.userId, child.id, comic.id);
+  }));
 });

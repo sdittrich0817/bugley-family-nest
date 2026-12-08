@@ -6,13 +6,18 @@ import { imageSize } from "image-size";
 import { z } from "zod";
 import { zodToJsonSchema } from "zod-to-json-schema";
 import { GatewayError, listModels, streamResponse } from "@lovable.dev/ai-gateway";
+import { Journal, exclusiveJournalStore } from "../src/lib/benchmark-journal";
+import { importHistoricChecks, runJournalledCheck } from "../src/lib/benchmark-check-runner";
 import { astraImageTokens } from "../src/lib/ai-image-cost.server";
 
+// E1.5 integration is non-paid. Historical execution approvals are CLOSED; no CLI flag bypasses this stop.
+if (!process.env["DRY"]) throw new Error("Paid execution is not approved. Only DRY preflight is enabled.");
 const ROOT = "/mnt/documents";
 const DATASET_PATH = `${ROOT}/e1/e1.2/E1.2-benchmark-dataset-v2.json`;
 const LABEL_PATH = `${ROOT}/e1/e1.2/E1.2-frozen-working-labels.json`;
 const BUDGET_PATH = `${ROOT}/e1/e1.2/E1.2-main-screen-budget-v2.json`;
-const OUT = `${ROOT}/e1/e1.2/E1.2-main-screen-results.json`;
+const HISTORICAL = `${ROOT}/e1/e1.2/E1.2-main-screen-results.json`;
+const OUT = `${ROOT}/e1/e1.5/likeness-future-results.json`;
 const PREP = "/tmp/e12-main";
 const MODEL = "openai/gpt-6-sol" as const;
 const IN_RATE = 0.000008, OUT_RATE = 0.00004, MAX_OUT = 500, CAP = 5.441808;
@@ -110,14 +115,20 @@ for (const plan of budget.perCallPlan) {
 console.log("PREFLIGHT OK", JSON.stringify({ calls: 57, reservedTotal, labels: labels.labels.reduce<Record<string, number>>((a, x) => ({ ...a, [x.label]: (a[x.label] ?? 0) + 1 }), {}) }));
 if (process.env["DRY"]) process.exit(0);
 
+const journal = await Journal.open(await exclusiveJournalStore(`${ROOT}/e1/e1.5/likeness-attempts.jsonl`));
+const historical = existsSync(HISTORICAL) ? JSON.parse(readFileSync(HISTORICAL, 'utf8')).results as Record<string, unknown>[] : [];
+await importHistoricChecks(journal, historical.map(r => ({ key: `likeness:${r.pictureId}:${r.resolution}`, reservedCredits: Number(r.reservedCredits), startedAt: String(r.startedAt), status: String(r.status), ...(typeof r.estimatedCredits === 'number' ? { estimatedCredits: r.estimatedCredits } : {}) })));
 const results: Record<string, unknown>[] = [];
 let settledCredits = 0;
 let stopped = false;
 for (const plan of budget.perCallPlan) {
-  const p = dataset.pictures.find(x => x.id === plan.pictureId)!;
+  const p = dataset.pictures.find(x => x.id === plan.pictureId);
+  if (!p) throw new Error("Missing planned picture");
+  if (journal.state(`likeness:${p.id}:${plan.resolution}`) !== "new") continue;
   const prior = p.priorPictureId ? dataset.pictures.find(x => x.id === p.priorPictureId) ?? null : null;
-  if (settledCredits + plan.reservedCredits > CAP + 1e-9) { console.log("CAP STOP", settledCredits, plan.reservedCredits); break; }
-  const imgs = prepared.get(`${p.id}:${plan.resolution}`)!;
+  if (journal.heldCredits() + plan.reservedCredits > CAP + 1e-9) { console.log("CAP STOP", settledCredits, plan.reservedCredits); break; }
+  const imgs = prepared.get(`${p.id}:${plan.resolution}`);
+  if (!imgs) throw new Error("Missing prepared images");
   const startedAt = new Date().toISOString(), t = Date.now();
   const result: Record<string, unknown> = {
     pictureId: p.id, case: p.case, resolution: plan.resolution, startedAt,
@@ -127,6 +138,7 @@ for (const plan of budget.perCallPlan) {
   };
   let text = "", status = "unknown";
   try {
+    const dispatched = await runJournalledCheck(journal, `likeness:${p.id}:${plan.resolution}`, plan.reservedCredits, { send: async ({ clientRequestId }) => {
     const stream = await streamResponse({
       model: MODEL,
       instructions: `${INSTRUCTIONS}\n${SECURITY}`,
@@ -136,7 +148,7 @@ for (const plan of budget.perCallPlan) {
       ] }],
       text: { format: { type: "json_schema", name: "likeness_checklist", strict: true, schema } },
       reasoning: { effort: "low" }, max_output_tokens: MAX_OUT, service_tier: "default", store: false,
-    }, { maxRetries: 0 });
+    }, { maxRetries: 0, runId: clientRequestId, metadata: { journal_key: `likeness:${p.id}:${plan.resolution}`, request_id: clientRequestId } });
     for await (const e of stream) {
       if (e.type === "response.output_text.delta") text += e.delta;
       if (e.type === "response.incomplete") {
@@ -152,6 +164,10 @@ for (const plan of budget.perCallPlan) {
         if (u) Object.assign(result, { inputTokens: u.input_tokens, outputTokens: u.output_tokens, reasoningTokens: u.output_tokens_details?.reasoning_tokens, cachedTokens: u.input_tokens_details?.cached_tokens });
       }
     }
+    if (status !== 'completed') throw { outcome: status.startsWith('incomplete') ? 'incomplete' : 'unknown' };
+    return { value: true };
+    } });
+    if (!dispatched.ok) { stopped = true; if (status === 'unknown') status = dispatched.outcome; }
   } catch (error) {
     status = error instanceof GatewayError ? `error:${error.code}:${error.outcome}` : `error:${error instanceof Error ? error.message.slice(0, 120) : "unknown"}`;
     if (error instanceof GatewayError) result.gatewayIds = error.ids;

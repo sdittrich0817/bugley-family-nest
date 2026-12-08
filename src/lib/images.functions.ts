@@ -91,10 +91,13 @@ export const upgradePicture = createServerFn({ method: "POST" }).middleware([req
 export const makeCharacterPortrait = createServerFn({ method: "POST" }).middleware([requireKidOrParentAuth])
   .inputValidator((i: unknown) => genInput.omit({ characterIds: true }).parse(i))
   .handler(async ({ data, context }) => {
+    const { aiWorkflow } = await import("./ai-attribution.server");
+    return aiWorkflow({ workflow: "studio" }, async () => {
     if (!(await familyHasAccess(context.supabase, context.userId, data.environment))) return { ok: false as const, reply: "I’m taking a little nap right now. Ask a grown-up!" };
     const { generateImage } = await import("@/lib/images.server");
     const r = await generateImage(context.supabase, context.userId, { ...data, mode: "character", characterIds: [] });
     return r.ok ? { ok: true as const, path: r.path, url: r.url } : r;
+    });
   });
 
 export const saveCharacter = createServerFn({ method: "POST" }).middleware([requireKidOrParentAuth])
@@ -103,6 +106,8 @@ export const saveCharacter = createServerFn({ method: "POST" }).middleware([requ
     type: z.string().max(40), personality: z.string().max(40), summary: z.string().max(600),
   }).parse(i))
   .handler(async ({ data, context }) => {
+    const { aiWorkflow } = await import("./ai-attribution.server");
+    return aiWorkflow({ workflow: "studio" }, async () => {
     if (!data.path.startsWith(`${context.userId}/${data.childId}/`) || data.path.includes("..")) throw new Error("That picture isn’t yours.");
     const {supabaseAdmin:provenanceClient}=await import('@/integrations/supabase/client.server');
     const {data:provenance}=await provenanceClient.from('hero_portrait_provenance').select('style_key').eq('path',data.path).eq('parent_id',context.userId).eq('child_id',data.childId).maybeSingle();
@@ -120,15 +125,19 @@ export const saveCharacter = createServerFn({ method: "POST" }).middleware([requ
     const {error}=await supabaseAdmin.from("studio_creations").update({ style_key: data.styleKey, details: { type: data.type, personality: data.personality, summary: data.summary, dna:lock.dna, refs:lock.refs, model:lock.model } }).eq("id", id).eq('parent_id',context.userId);
     if(error)throw new Error('Your hero’s matching details couldn’t save. Please try again.');
     return { ok: true as const, id };
+    });
   });
 
 /** Hero Builder: three hero options for one glow. */
 export const makeHeroOptions = createServerFn({ method: "POST" }).middleware([requireKidOrParentAuth])
   .inputValidator((i: unknown) => z.object({ childId: z.string().uuid(), environment: env, styleKey: z.string().max(40), kind: z.string().trim().min(1).max(160), color: z.string().trim().max(80).default(""), special: z.string().trim().max(160).default(""), personality: z.string().trim().max(80).default(""), name: z.string().trim().min(1).max(40), op: z.string().max(64).optional() }).parse(i))
   .handler(async ({ data, context }) => {
+    const { aiWorkflow } = await import("./ai-attribution.server");
+    return aiWorkflow({ workflow: "studio" }, async () => {
     if (!(await familyHasAccess(context.supabase, context.userId, data.environment))) return { ok: false as const, reply: "I’m taking a little nap right now. Ask a grown-up!" };
     const { generateHeroOptions } = await import("@/lib/images.server");
     return generateHeroOptions(context.supabase, context.userId, { childId: data.childId, styleKey: data.styleKey, description: heroDescription(data), op: data.op });
+    });
   });
 
 /** Builds the portrait prompt from whatever details the child gave; empty parts are skipped. */
@@ -140,6 +149,8 @@ function heroDescription(d: { name: string; kind: string; color: string; special
 export const heroIdeaCheck = createServerFn({ method: "POST" }).middleware([requireKidOrParentAuth])
   .inputValidator((i: unknown) => z.object({ childId: z.string().uuid(), idea: z.string().trim().min(2).max(300), extra: z.array(z.string().trim().max(120)).max(3).default([]) }).parse(i))
   .handler(async ({ data, context }) => {
+    const { aiWorkflow } = await import("./ai-attribution.server");
+    return aiWorkflow({ workflow: "studio" }, async () => {
     const s = await import("@/lib/studio.server");
     const child = await s.loadChild(context.supabase, context.userId, data.childId);
     const full = [data.idea, ...data.extra].join("; ");
@@ -153,12 +164,15 @@ export const heroIdeaCheck = createServerFn({ method: "POST" }).middleware([requ
     );
     if (!out) return { ok: true as const, ready: true as const, question: "", chips: [] };
     return { ok: true as const, ready: out.ready, question: out.ready ? "" : out.question, chips: out.ready ? [] : out.suggestions.slice(0, 3) };
+    });
   });
 
 /** "That's my hero!": guards the words, runs Character Lock (reference sheet + DNA), saves to My Heroes. */
 export const saveHero = createServerFn({ method: "POST" }).middleware([requireKidOrParentAuth])
   .inputValidator((i: unknown) => z.object({ childId: z.string().uuid(), path: z.string().max(200), styleKey: z.string().max(40), kind: z.string().trim().min(1).max(160), color: z.string().trim().max(80).default(""), special: z.string().trim().max(160).default(""), personality: z.string().trim().max(80).default(""), name: z.string().trim().min(1).max(40) }).parse(i))
   .handler(async ({ data, context }) => {
+    const { aiWorkflow } = await import("./ai-attribution.server");
+    return aiWorkflow({ workflow: "studio" }, async () => {
     if (!data.path.startsWith(`${context.userId}/${data.childId}/`) || data.path.includes("..")) throw new Error("That picture isn’t yours.");
     const { supabaseAdmin: a } = await import('@/integrations/supabase/client.server');
     const { data: provenance } = await a.from('hero_portrait_provenance').select('style_key,model').eq('path',data.path).eq('parent_id',context.userId).eq('child_id',data.childId).maybeSingle();
@@ -177,6 +191,7 @@ export const saveHero = createServerFn({ method: "POST" }).middleware([requireKi
     const {error}=await supabaseAdmin.from("studio_creations").update({ style_key: data.styleKey, details: { type: data.kind, color: data.color, special: data.special, summary: hint, dna: lock.dna, refs: lock.refs, model: lock.model } }).eq("id", id).eq('parent_id',context.userId);
     if(error)throw new Error('Your hero’s matching details couldn’t save. Please try again.');
     return { ok: true as const, id };
+    });
   });
 
 /** Signs stored image paths for the album. */

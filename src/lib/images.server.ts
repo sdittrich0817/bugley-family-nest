@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { aiCallWorstCredits, drawUsd, drawingWorstCase, spendBlockedReply } from "./spend";
 import { SpendBlockedError, inReservation, meteredDraw, withSpend } from "./spend.server";
 import { z } from "zod";
+import { aiRequestRecord, recordAi } from "./ai-attribution.server";
 import { aiObject } from "@/lib/studio-ai.server";
 import { chargeGlow, refundGlow, refundGlowOnce } from "@/lib/glow.server";
 import { NO_CAST, resolveCast, type CastSnapshot } from "./comic-continuity";
@@ -53,7 +54,7 @@ export async function replicateRun(model: ModelRow, prompt: string, refs: string
   // Spending gate: a drawing outside an operation reservation reserves itself (both attempts) first.
   if (!inReservation()) return withSpend({ kind: "draw", draws: true }, { credits: 0, usd: 2 * drawUsd(model.model, model.settings, model.version) }, () => replicateRun(model, prompt, refs));
   for (let attempt = 0; ; attempt++) {
-    try { return await meteredDraw(drawUsd(model.model, model.settings, model.version), () => replicateOnce(model, prompt, refs), attempt > 0 || redraw); }
+    try { return await meteredDraw(drawUsd(model.model, model.settings, model.version), () => replicateOnce(model, prompt, refs, attempt > 0 || redraw), attempt > 0 || redraw); }
     catch (error) {
       if (!(error instanceof ImageServiceError) || !error.retryable || attempt >= 1) throw error;
       console.warn('replicate transient failure: one delayed recovery attempt', model.model);
@@ -62,7 +63,12 @@ export async function replicateRun(model: ModelRow, prompt: string, refs: string
   }
 }
 
-export async function replicateOnce(model: ModelRow, prompt: string, refs: string[]) {
+export async function replicateOnce(model: ModelRow, prompt: string, refs: string[], retry = false) {
+  const attribution = aiRequestRecord(model.model, model.version || null);
+  await recordAi(attribution, { stage: 'drawing', retry, estimatedUsd: drawUsd(model.model, model.settings, model.version) }, true);
+  let providerRequestId: string | null = null;
+  let outcome: 'failed' | 'unknown' | 'rejected' = 'unknown';
+  try {
   const lovable = process.env["LOVABLE_API_KEY"], key = process.env["REPLICATE_API_KEY"];
   if (!lovable || !key) throw new Error("Image making isn’t set up yet.");
   const headers = { Authorization: `Bearer ${lovable}`, "X-Connection-Api-Key": key, "Content-Type": "application/json", Prefer: "wait=55" };
@@ -73,29 +79,36 @@ export async function replicateOnce(model: ModelRow, prompt: string, refs: strin
   const url = model.version ? `${GW}/predictions` : `${GW}/models/${model.model}/predictions`;
   const body = model.version ? { version: model.version, input } : { input };
   const res = await fetch(url, { method: "POST", headers, body: JSON.stringify(body) });
-  if (!res.ok) { const detail = (await res.text()).slice(0, 500); console.error(`replicate create [${res.status}]`, detail); throw imageServiceFailure(res.status, detail, res.headers.get('retry-after')); }
+  if (!res.ok) { outcome = res.status < 500 ? 'rejected' : 'unknown'; const detail = (await res.text()).slice(0, 500); console.error(`replicate create [${res.status}]`); throw imageServiceFailure(res.status, detail, res.headers.get('retry-after')); }
   let pred = (await res.json()) as { id: string; status: string; output?: unknown; error?: unknown };
+  providerRequestId = pred.id;
+  await recordAi(attribution, { stage: "drawing", providerRequestId, retry, estimatedUsd: drawUsd(model.model, model.settings, model.version) });
   for (let i = 0; i < 40 && !["succeeded", "failed", "canceled"].includes(pred.status); i++) {
     await new Promise((r) => setTimeout(r, i < 5 ? 2000 : 4000));
     const p = await fetch(`${GW}/predictions/${pred.id}`, { headers });
-    if (!p.ok) { const detail = (await p.text()).slice(0, 300); console.error(`replicate poll [${p.status}]`, detail); if (p.status === 429 || p.status >= 500) continue; throw imageServiceFailure(p.status, detail); }
+    if (!p.ok) { const detail = (await p.text()).slice(0, 300); console.error(`replicate poll [${p.status}]`); if (p.status === 429 || p.status >= 500) continue; throw imageServiceFailure(p.status, detail); }
     pred = await p.json();
   }
-  if (pred.status !== "succeeded") { console.error("replicate result", pred.status, pred.error); throw imageServiceFailure(0, typeof pred.error === 'string' ? pred.error : ''); }
+  if (pred.status !== "succeeded") { outcome = pred.status === "failed" || pred.status === "canceled" ? "failed" : "unknown"; console.error("replicate result", pred.status); throw imageServiceFailure(0, typeof pred.error === 'string' ? pred.error : ''); }
   const out = Array.isArray(pred.output) ? pred.output[0] : pred.output;
   if (typeof out !== "string") throw imageServiceFailure(0);
+  await recordAi(attribution, { stage: 'drawing', providerRequestId: pred.id, outcome: 'completed', retry, estimatedUsd: drawUsd(model.model, model.settings, model.version) });
   return out;
+  } catch (error) {
+    await recordAi(attribution, { stage: 'drawing', providerRequestId, outcome, retry, recovery: retry ? 'system_retry' : 'none', estimatedUsd: drawUsd(model.model, model.settings, model.version) });
+    throw error;
+  }
 }
 
 async function imageIsSafe(url: string) {
-  const v = await aiObject(imageSafetySchema, IMAGE_SAFETY_INSTRUCTIONS, "Review this image.", url);
+  const v = await aiObject(imageSafetySchema, IMAGE_SAFETY_INSTRUCTIONS, "Review this image.", url, false, "image_safety");
   return v ? v.safe && !v.has_text : false; // fail closed; words never belong inside images
 }
 
 async function driftCheck(image: string, refs: string[], dna: string, style: string, request: string, mustShow: string[] = []) {
   // Covers require exactly the characters their instructions named; a missing one fails the check so the existing free retries redraw it.
   const requestText = imageDriftRequest(dna, style, request, mustShow);
-  const v = await aiObject(imageDriftSchema, requestText.instructions, requestText.input, [image, ...refs.slice(0, 6)]);
+  const v = await aiObject(imageDriftSchema, requestText.instructions, requestText.input, [image, ...refs.slice(0, 6)], false, "likeness");
   return v ?? { pass: false, score: 0, issues: "check unavailable" };
 }
 
@@ -306,7 +319,7 @@ export async function generateImage(sb: Sb, userId: string, input: { childId: st
     return { ok: true, path, url, prompt: paintPrompt, lock: input.lockId ? model : undefined };
   } catch (e) {
     await refund();
-    console.error("image pipeline", e);
+    console.error("image pipeline failed");
     return { ok: false, reply: back(e instanceof Error && e.message.startsWith("Bugley") ? e.message : "Oops, my paintbrush slipped! Your glow is back. Try again?") };
   }
   }); } catch (e) { if (e instanceof SpendBlockedError) return { ok: false, reply: spendBlockedReply(e.reason) }; throw e; }

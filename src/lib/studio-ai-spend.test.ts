@@ -22,7 +22,7 @@ describe("AI spending preserves safety", () => {
   it("keeps the existing model, full-detail images and explicit reasoning/output bound", async () => {
     request.mockResolvedValueOnce(completion({ safe: true }));
     expect(await aiObject(z.object({ safe: z.boolean() }), "Check", "Synthetic", "https://example.com/synthetic.png")).toEqual({ safe: true });
-    expect(request).toHaveBeenCalledWith(expect.objectContaining({ model: "openai/gpt-6-astra", max_output_tokens: OUTPUT_TOKENS_MAX, reasoning: { effort: "low", summary: "auto" }, text: expect.objectContaining({ format: expect.objectContaining({ type: "json_schema", strict: true }) }) }));
+    expect(request).toHaveBeenCalledWith(expect.objectContaining({ model: "openai/gpt-6-astra", max_output_tokens: OUTPUT_TOKENS_MAX, reasoning: { effort: "low", summary: "auto" }, text: expect.objectContaining({ format: expect.objectContaining({ type: "json_schema", strict: true }) }) }), {});
     expect(request).toHaveBeenCalledTimes(1);
   });
   it("rejects child-facing output if its safety check rejects it", async () => {

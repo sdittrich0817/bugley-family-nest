@@ -194,3 +194,16 @@
 - [ ] E1.4 follow-up: Shea decides on optimisation proposals 1–5; wire existing runners to the journal.
 - [ ] Source and licence-check 150 held-out safety pictures; recruit second reviewer and adjudicator (needs people).
 - [ ] Held-out safety run (≤67.434960 credits) and 24 deferred Sol slots — each awaits separate approval.
+
+## E1.5 — preview implementation (Dec 8; no paid calls/publication)
+- [x] Privacy-preserving Comic Creator operation attribution and deterministic cost rollups.
+- [x] Wire isolated likeness/safety runners to attempt-before-send journal; preserve prior evidence.
+- [x] Exact-input, bounded, family/session/policy-equivalent allowed-verdict reuse with regression proof.
+- [x] Deterministic bubble placement prototype and Story Memory functional findings.
+- [x] Mock-only risk-based likeness/recovery prototype; preserve production checks/refunds.
+- [x] Advance licensed 150-item safety sourcing queue; independent labels await adults.
+- [x] Economic projections and Creative Studio remaining-work report.
+- [x] Full regression and founder review stop; no publication or spend.
+
+- [ ] E1.5 publication/paid validation — awaiting separate founder authorization; no publication or spend.
+- [ ] Final 150 picture files, licence/content confirmation and independent labels — pending human review, second adult and adjudicator.

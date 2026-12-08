@@ -330,6 +330,20 @@
       "when": 1795719823432,
       "tag": "0046_require_test_credit_conversion",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796767521981,
+      "tag": "0047_comic_ai_attribution",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796768218104,
+      "tag": "0048_tighten_ai_attribution_grants",
+      "breakpoints": true
     }
   ]
 }
