@@ -24,6 +24,11 @@ export async function familyHasAccess(sb: any, userId: string, env?: StripeEnv) 
   return hasAccess(await latestSub(sb, userId, own));
 }
 
+/** True only when a caller-sent payments environment is the server's own. Used where the environment picks a payments account. */
+export function isServerPaymentsEnv(env: StripeEnv) {
+  return env === serverPaymentsEnv(import.meta.env["VITE_PAYMENTS_CLIENT_TOKEN"] as string | undefined);
+}
+
 export const getBillingStatus = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ environment: envSchema }).parse(i))
   .handler(async ({ data, context }) => {

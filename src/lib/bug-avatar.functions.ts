@@ -1,6 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireKidOrParentAuth } from "./kid-device-auth";
+import { familyHasAccess } from "./billing.functions";
+
+const NAP = { ok: false as const, reply: "I’m taking a little nap right now. Ask a grown-up!" };
 import { BUG_ANTENNAE, BUG_EXTRAS, BUG_EYES, BUG_KINDS, BUG_MOUTHS, BUG_PATTERNS, COLOR_KEYS, bugSchema, avatarCost } from "./bug-avatar";
 
 /** Kid saves the bug they built. Only allow-listed parts can be stored. */
@@ -21,12 +24,14 @@ export const getBugTries = createServerFn({ method: 'POST' }).middleware([requir
 });
 
 export const generateBugPicture = createServerFn({ method: 'POST' }).middleware([requireKidOrParentAuth]).inputValidator((i: unknown) => z.object({ childId: z.string().uuid(), words: z.string().trim().min(2).max(200), bug: bugSchema, op: z.string().uuid() }).parse(i)).handler(async ({ data, context }) => {
+  if (!(await familyHasAccess(context.supabase, context.userId))) return NAP;
   const { paintBugAvatar } = await import('./images.server');
   return paintBugAvatar(context.supabase, context.userId, data.childId, data.words, data.bug, data.op);
 });
 
 /** Bugley turns the kid's words into bug parts. The AI only picks from the parts list; it never draws or writes anything. */
 export const designBugFromWords = createServerFn({ method: "POST" }).middleware([requireKidOrParentAuth]).inputValidator((i: unknown) => z.object({ childId: z.string().uuid(), words: z.string().trim().min(2).max(200) }).parse(i)).handler(async ({ data, context }) => {
+  if (!(await familyHasAccess(context.supabase, context.userId))) return NAP;
   const s = await import("./studio.server");
   const child = await s.loadChild(context.supabase, context.userId, data.childId);
   const g = await s.guardChildText(context.supabase, context.userId, child, data.words, "avatar");

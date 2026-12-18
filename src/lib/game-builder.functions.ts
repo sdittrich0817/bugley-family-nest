@@ -8,8 +8,9 @@ import { requireParentDevice } from './parent-device.functions';
 
 const env = z.enum(["sandbox", "live"]);
 const admin = async () => (await import("@/integrations/supabase/client.server")).supabaseAdmin;
-async function kid(sb: any, userId: string, childId: string, environment?: "sandbox" | "live") {
-  if (environment && !(await familyHasAccess(sb, userId, environment))) throw new Error("Bugley is taking a little nap. Ask a grown-up!");
+/** `plan: true` for saving and AI design help; the check never depends on the caller sending an environment. */
+async function kid(sb: any, userId: string, childId: string, plan = false, environment?: "sandbox" | "live") {
+  if (plan && !(await familyHasAccess(sb, userId, environment))) throw new Error("Bugley is taking a little nap. Ask a grown-up!");
   const s = await import("./studio.server");
   return { s, child: await s.loadChild(sb, userId, childId) };
 }
@@ -51,7 +52,7 @@ export const getGame = createServerFn({ method: "POST" }).middleware([requireKid
 });
 
 export const saveGame = createServerFn({ method: "POST" }).middleware([requireKidOrParentAuth]).inputValidator((i: unknown) => z.object({ childId: z.string().uuid(), id: z.string().uuid().optional(), title: z.string().trim().min(1).max(60), file: gameFileSchema, environment: env }).parse(i)).handler(async ({ data, context }) => {
-  const { s, child } = await kid(context.supabase, context.userId, data.childId, data.environment);
+  const { s, child } = await kid(context.supabase, context.userId, data.childId, true, data.environment);
   if (!templatesFor(child.age_band as Band).includes(data.file.template)) throw new Error("That game type isn’t open for your age group yet.");
   let old: LoadedGame | null = null;
   if (data.id) { old = await load(context.supabase, context.userId, child.id, data.id); if (!old.mine) throw new Error("Only the game’s maker can change it."); }
@@ -77,7 +78,7 @@ export const saveGame = createServerFn({ method: "POST" }).middleware([requireKi
 
 /** Bugley turns the child's interview answers into settings. The AI only picks values; it never writes code or game text. */
 export const designInterview = createServerFn({ method: "POST" }).middleware([requireKidOrParentAuth]).inputValidator((i: unknown) => z.object({ childId: z.string().uuid(), template: z.enum(TEMPLATE_KEYS), answers: z.object({ hero: z.string().max(160), goal: z.string().max(160), obstacle: z.string().max(160), win: z.string().max(160) }), environment: env }).parse(i)).handler(async ({ data, context }) => {
-  const { s, child } = await kid(context.supabase, context.userId, data.childId, data.environment);
+  const { s, child } = await kid(context.supabase, context.userId, data.childId, true, data.environment);
   for (const t of Object.values(data.answers)) if (t.trim()) {
     const g = await s.guardChildText(context.supabase, context.userId, child, t, "game_interview");
     if (g.decision !== "allowed") return { ok: false as const, reply: g.reply ?? "Let’s try a made-up idea!" };

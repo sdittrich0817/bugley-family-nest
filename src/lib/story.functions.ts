@@ -8,6 +8,7 @@ import { comicBeats } from "./comic";
 const identity = z.object({ childId: z.string().uuid(), id: z.string().uuid() });
 /** Reads a child's opening idea once (guarded first) so setup skips what they already said. */
 export const readStoryIdea = createServerFn({ method: "POST" }).middleware([requireKidOrParentAuth]).inputValidator((i: unknown) => z.object({ childId: z.string().uuid(), idea: z.string().trim().min(3).max(600), kind: z.enum(["story", "comic"]) }).parse(i)).handler(async ({ data, context }) => {
+  if (!(await familyHasAccess(context.supabase, context.userId))) return { ok: false as const, reply: "Ask a grown-up to open the Studio plan first.", chips: [] as string[] };
   const t0 = Date.now();
   const s = await import("./studio.server");
   const child = await s.loadChild(context.supabase, context.userId, data.childId);

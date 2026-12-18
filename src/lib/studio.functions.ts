@@ -58,6 +58,8 @@ export const updateCreation = createServerFn({ method: "POST" }).middleware([req
   .handler(async ({ data, context }) => {
     const patch: { updated_at: string; title?: string; favorite?: boolean; deleted_at?: string } = { updated_at: new Date().toISOString() };
     if (data.title !== undefined) {
+      // Renaming runs the AI text check, so it needs a current plan; favourites and deleting stay open.
+      if (!(await familyHasAccess(context.supabase, context.userId))) return { ok: false, reply: "I’m taking a little nap right now. Ask a grown-up!", chips: [] as string[] };
       const s = await import("@/lib/studio.server");
       const child = await s.loadChild(context.supabase, context.userId, data.childId);
       const guard = await s.guardChildText(context.supabase, context.userId, child, data.title, "rename");

@@ -12,7 +12,8 @@ const NAP = "Ask a grown-up to open the Studio plan first.";
 const admin = async () => (await import("@/integrations/supabase/client.server")).supabaseAdmin;
 
 async function ctx(supabase: any, userId: string, childId: string, environment?: "sandbox" | "live") {
-  if (environment && !(await familyHasAccess(supabase, userId, environment))) throw new Error(NAP);
+  // The plan is checked on every call: leaving the environment out never skips it.
+  if (!(await familyHasAccess(supabase, userId, environment))) throw new Error(NAP);
   const s = await import("./studio.server");
   const child = await s.loadChild(supabase, userId, childId);
   const check = async (text: string, source = "book") => {

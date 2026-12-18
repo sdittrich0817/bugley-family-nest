@@ -4,7 +4,7 @@ import { z } from "zod";
 import type Stripe from "stripe";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requireKidOrParentAuth } from './kid-device-auth';
-import { resolveOrCreateCustomer } from "./billing.functions";
+import { isServerPaymentsEnv, resolveOrCreateCustomer } from "./billing.functions";
 import { addressSchema, canPrint, freeCreditAvailable, paddedPageCount, priceOrder, SHIPPING_LEVELS, type PrintFormat } from "./print";
 import { requireParentDevice } from './parent-device.functions';
 
@@ -61,6 +61,8 @@ export const listPrints = createServerFn({ method: "POST" }).middleware([require
 const orderInput = z.object({ requestId: z.string().uuid(), formatKey: z.string().max(40), quantity: z.number().int().min(1).max(20), address: addressSchema, shippingLevel: z.enum(SHIPPING_LEVELS), environment: env });
 
 async function quote(sb: any, userId: string, input: z.infer<typeof orderInput>) {
+  // The payments account is the server's own: a test-mode checkout can never pay for an order on a live build.
+  if (!isServerPaymentsEnv(input.environment)) throw new Error("We couldn’t get a price right now.");
   const { data: req } = await sb.from("print_requests").select("id,child_id,book_id").eq("id", input.requestId).eq("parent_id", userId).eq("status", "pending").maybeSingle();
   if (!req) throw new Error("That print request isn’t open anymore.");
   const { loadBook } = await import("./book.server");

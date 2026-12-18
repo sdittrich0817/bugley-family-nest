@@ -108,6 +108,7 @@ export const saveCharacter = createServerFn({ method: "POST" }).middleware([requ
   .handler(async ({ data, context }) => {
     const { aiWorkflow } = await import("./ai-attribution.server");
     return aiWorkflow({ workflow: "studio" }, async () => {
+    if (!(await familyHasAccess(context.supabase, context.userId))) return { ok: false as const, reply: "I’m taking a little nap right now. Ask a grown-up!", chips: [] as string[] };
     if (!data.path.startsWith(`${context.userId}/${data.childId}/`) || data.path.includes("..")) throw new Error("That picture isn’t yours.");
     const {supabaseAdmin:provenanceClient}=await import('@/integrations/supabase/client.server');
     const {data:provenance}=await provenanceClient.from('hero_portrait_provenance').select('style_key').eq('path',data.path).eq('parent_id',context.userId).eq('child_id',data.childId).maybeSingle();
@@ -151,6 +152,7 @@ export const heroIdeaCheck = createServerFn({ method: "POST" }).middleware([requ
   .handler(async ({ data, context }) => {
     const { aiWorkflow } = await import("./ai-attribution.server");
     return aiWorkflow({ workflow: "studio" }, async () => {
+    if (!(await familyHasAccess(context.supabase, context.userId))) return { ok: false as const, reply: "I’m taking a little nap right now. Ask a grown-up!", chips: [] as string[] };
     const s = await import("@/lib/studio.server");
     const child = await s.loadChild(context.supabase, context.userId, data.childId);
     const full = [data.idea, ...data.extra].join("; ");
@@ -173,6 +175,7 @@ export const saveHero = createServerFn({ method: "POST" }).middleware([requireKi
   .handler(async ({ data, context }) => {
     const { aiWorkflow } = await import("./ai-attribution.server");
     return aiWorkflow({ workflow: "studio" }, async () => {
+    if (!(await familyHasAccess(context.supabase, context.userId))) return { ok: false as const, reply: "I’m taking a little nap right now. Ask a grown-up!", chips: [] as string[] };
     if (!data.path.startsWith(`${context.userId}/${data.childId}/`) || data.path.includes("..")) throw new Error("That picture isn’t yours.");
     const { supabaseAdmin: a } = await import('@/integrations/supabase/client.server');
     const { data: provenance } = await a.from('hero_portrait_provenance').select('style_key,model').eq('path',data.path).eq('parent_id',context.userId).eq('child_id',data.childId).maybeSingle();

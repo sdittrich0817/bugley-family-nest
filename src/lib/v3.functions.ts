@@ -285,6 +285,7 @@ export const helpV3Scene = createServerFn({ method: "POST" }).middleware([requir
 
 /** Presentation-only changes never generate art or spend Glow. */
 export const formatV3Story = createServerFn({ method: "POST" }).middleware([requireKidOrParentAuth]).inputValidator((i: unknown) => identity.extend({ updatedAt: z.string(), itemId: z.string().uuid(), layout: storyLayoutSchema, chapter: z.string().max(120) }).parse(i)).handler(async ({ data, context }) => {
+  if (!await familyHasAccess(context.supabase, context.userId)) throw new Error(NAP);
   const s = await import("./studio.server");
   const child = await s.loadChild(context.supabase, context.userId, data.childId);
   const { loadWorkspace, persistWorkspace } = await import("./workspace.server");

@@ -8,8 +8,9 @@ import { GAME_KEYS, GAMES, MAX_LEVEL, ROUND_MINUTES, badgesFor, bonusFor, canPla
 const env = z.enum(["sandbox", "live"]);
 const gameKey = z.enum(GAME_KEYS);
 const admin = async () => (await import("@/integrations/supabase/client.server")).supabaseAdmin;
-async function kid(sb: any, userId: string, childId: string, environment?: "sandbox" | "live") {
-  if (environment && !(await familyHasAccess(sb, userId, environment))) throw new Error("Bugley is taking a little nap. Ask a grown-up!");
+/** `plan: true` for anything that starts, grades or rewards play; the check never depends on the caller sending an environment. */
+async function kid(sb: any, userId: string, childId: string, plan = false, environment?: "sandbox" | "live") {
+  if (plan && !(await familyHasAccess(sb, userId, environment))) throw new Error("Bugley is taking a little nap. Ask a grown-up!");
   const { loadChild } = await import("./studio.server");
   return loadChild(sb, userId, childId);
 }
@@ -50,7 +51,7 @@ export const getArcade = createServerFn({ method: "POST" }).middleware([requireK
 });
 
 export const startRound = createServerFn({ method: "POST" }).middleware([requireKidOrParentAuth]).inputValidator((i: unknown) => z.object({ childId: z.string().uuid(), game: gameKey, level: z.number().int().min(1).max(MAX_LEVEL), environment: env }).parse(i)).handler(async ({ data, context }) => {
-  const child = await kid(context.supabase, context.userId, data.childId, data.environment);
+  const child = await kid(context.supabase, context.userId, data.childId, true, data.environment);
   const band = child.age_band as Band;
   if (!canPlay(data.game, band)) throw new Error(`${GAMES[data.game].name} is for ${GAMES[data.game].ages.toLowerCase()}.`);
   const { data: p } = await context.supabase.from("game_progress").select("unlocked").eq("child_id", child.id).eq("game", data.game).maybeSingle();
@@ -75,7 +76,7 @@ export const startRound = createServerFn({ method: "POST" }).middleware([require
 });
 
 async function loadRound(sb: any, userId: string, childId: string, roundId: string) {
-  await kid(sb, userId, childId);
+  await kid(sb, userId, childId, true);
   const { data: r } = await (await admin()).from("game_rounds").select("*").eq("id", roundId).eq("parent_id", userId).eq("child_id", childId).maybeSingle();
   if (!r) throw new Error("We couldn’t find that game.");
   return r as unknown as { id: string; game: GameKey; level: number; items: string[]; answers: Record<string, { points: number; max: number; tries: number; done: boolean }>; total: number; started_at: string; finished_at: string | null };
