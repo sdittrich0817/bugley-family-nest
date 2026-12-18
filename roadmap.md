@@ -145,8 +145,9 @@
 - [x] A3.4.1 idea-first core authorized (Nov 23, preview only, no paid drawings): "Start with my idea" for Explorers/Builders, exact idea saved, cast (≤3, one look) and plan before panel 1, idea card + "Use my idea words" + "What happens first?", save/resume (idea, cast, linked character draft), Sprouts refused on the server.
 - [x] A3.4.1 built with automated tests (idea rules, server steps with stand-ins, screens); full suite passes.
 - [x] A3.4.1 walkthroughs (ages 8 and 11; phone, tablet, desktop; stand-in pictures) and implementation report; temporary players removed.
-- [ ] Finish the paused A3.4.1 paid acceptance test: Shea approved a ≈$1.40 total cap, 1 additional Glow and 3 replacement Spark choices. Spark is approved and attached, the exact idea and panel-one screen read back, and 548/548 tests pass. Actual spend is ≈$1.08; both panels remain unstarted because possible retries could exceed the cap. Waiting for Shea's choice: raise the total cap to $2.05 or delete the temporary player and stop.
-- [ ] A3.4.2 polish (idea editing, saved-name glow, title ideas from the idea) — not started; needs Shea's approval.
+- [x] A3.4.1 paid acceptance test finished Nov 25 after Shea raised the cap to $2.05: both panels drawn first try, 3 Glow each, ledger matched; actual ≈$2.30 (≈$0.25 over the cap, reported). A3.4.1 then published Nov 23–25 with the AI cost audit. (Status corrected Dec 18 from the paid-acceptance report and publication record.)
+- [x] A3.4.2 polish built in preview only (Dec 18, approved by Shea): "Edit my idea" on the idea card (explicit save, existing safety check, version-safe, changes only the idea), saved characters named in the idea glow as a hint, and comic-name ideas may use the idea's own words (no AI). 1001 tests pass; stand-in walkthroughs at ages 6/8/11 × 320/390/820/1280 with reload, character-first and finished comics, and Glow-check Cancel: 0 Glow, 0 drawings, no real family data. Not published; not checked on a real device or with real accounts.
+- [ ] Publish A3.4.2 — waits on Shea's approval.
 - [x] Shea reviewed and approved publishing the cover correction.
 - [x] Cover rule vs. child's words: fixed and published (child's words decide the cover cast).
 

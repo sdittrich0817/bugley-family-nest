@@ -3,28 +3,29 @@
 // No microphone, no AI writing and no Glow on these screens.
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, ArrowRight, Check, Lightbulb, Paintbrush, Plus, Sparkles, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Lightbulb, Paintbrush, Pencil, Plus, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { BugleyCompanion } from "./BugleyCompanion";
 import type { SidekickChild } from "../Sidekick";
-import { saveV3Idea } from "@/lib/v3.functions";
+import { editV3Idea, saveV3Idea } from "@/lib/v3.functions";
 import { getStripeEnvironment } from "@/lib/stripe";
 import { childFriendlyError } from "@/lib/kid-errors";
 import { appendWords, hasWords, sparkWords } from "@/lib/kid-input";
 import { COMIC_GENRES } from "@/lib/comic";
 import { COMIC_LENGTHS, GENRE_EMOJI, bandOf, comicPlanLine } from "@/lib/comic-setup";
-import { IDEA_CAST_MAX, IDEA_MAX, ideaLongEnough, ideaSparks } from "@/lib/comic-idea";
+import { IDEA_CAST_MAX, IDEA_MAX, ideaLongEnough, ideaMentions, ideaSparks } from "@/lib/comic-idea";
 import type { WorkspaceProject } from "@/lib/workspace";
 import type { CastMember } from "@/lib/images.functions";
 
 /** The child's idea, exactly as they wrote it. */
-export function IdeaCard({ idea, small = false, children }: { idea: string; small?: boolean; children?: React.ReactNode }) {
+export function IdeaCard({ idea, small = false, open = false, children }: { idea: string; small?: boolean; open?: boolean; children?: React.ReactNode }) {
   if (small)
     return (
-      <details className="rounded-2xl border-2 border-border bg-card px-3 py-2 text-sm">
+      <details open={open || undefined} className="rounded-2xl border-2 border-border bg-card px-3 py-2 text-sm">
         <summary className="cursor-pointer font-semibold">💡 Your idea</summary>
         <p className="mt-1 whitespace-pre-wrap break-words">{idea}</p>
+        {children}
       </details>
     );
   return (
@@ -33,6 +34,76 @@ export function IdeaCard({ idea, small = false, children }: { idea: string; smal
       <p className="whitespace-pre-wrap break-words font-display text-xl">{idea}</p>
       {children}
     </div>
+  );
+}
+
+/**
+ * A3.4.2: the idea card with "Edit". Nothing changes until the child taps "Save my idea"; Cancel keeps the saved words.
+ * Saving changes only the idea: panels, pictures, characters and the comic name stay as they are, and no Glow is used.
+ */
+export function EditableIdea({ child, project, small = false, disabled = false, onSaved, children }: {
+  child: SidekickChild;
+  project: WorkspaceProject;
+  small?: boolean;
+  disabled?: boolean;
+  onSaved: (project: WorkspaceProject) => void;
+  children?: React.ReactNode;
+}) {
+  const edit = useServerFn(editV3Idea);
+  const idea = project.workspace.originalIdea;
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState(idea);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+  const canEdit = !project.details.finished;
+  const save = async () => {
+    if (busy) return;
+    if (draft === idea) { setOpen(false); return; }
+    setBusy(true);
+    setNote("");
+    try {
+      const r = await edit({ data: { childId: child.id, id: project.id, idea: draft, base: project.workspace.ideaVersion ?? 0, environment: getStripeEnvironment() } });
+      onSaved(r.project);
+      if (r.saved) { setOpen(false); setNote("Idea saved! Your panels and pictures stayed the same."); }
+      else if (r.conflict) setNote(`Your idea was changed on another screen. It now says: “${r.conflict.idea}”. Tap “Save my idea” to use your new words, or Cancel to keep those.`);
+      else setNote("Your comic changed on another screen. Tap “Save my idea” to try again.");
+    } catch (e) {
+      setNote(childFriendlyError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (open)
+    return (
+      <div className="space-y-3 rounded-2xl border-2 border-primary bg-card p-4 shadow-soft">
+        <label htmlFor={`idea-edit-${project.id}`} className="block text-sm font-semibold text-muted-foreground">💡 Change your idea</label>
+        <Textarea id={`idea-edit-${project.id}`} className="min-h-28 text-lg" value={draft} maxLength={IDEA_MAX} disabled={busy} onChange={(e) => setDraft(e.target.value)} />
+        <p className="text-sm text-muted-foreground">This only changes your idea. Your panels, pictures and characters stay the same.</p>
+        {note && <p role="status" className="font-semibold">{note}</p>}
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" disabled={busy || !ideaLongEnough(draft)} onClick={() => void save()}>
+            <Check />
+            {busy ? "Saving…" : "Save my idea"}
+          </Button>
+          <Button type="button" variant="ghost" disabled={busy} onClick={() => { setOpen(false); setNote(""); }}>
+            Cancel
+          </Button>
+        </div>
+      </div>
+    );
+  return (
+    <IdeaCard idea={idea} small={small} open={!!note}>
+      {note && <p role="status" className="text-sm font-semibold">{note}</p>}
+      <div className="flex flex-wrap gap-2">
+        {children}
+        {canEdit && (
+          <Button type="button" variant="ghost" size={small ? "sm" : "default"} className={small ? "mt-1" : undefined} disabled={disabled} onClick={() => { setDraft(idea); setNote(""); setOpen(true); }}>
+            <Pencil />
+            Edit my idea
+          </Button>
+        )}
+      </div>
+    </IdeaCard>
   );
 }
 
@@ -272,13 +343,15 @@ export function IdeaEntry({ child, project, onCreated, onDone, onBack }: {
  * Choosing who's in an idea-first comic (up to three approved characters in one drawing style) and its plan, before
  * panel 1. Explorers: big tiles, then "Anyone else in your comic?". Builders: one screen with cast and plan together.
  */
-export function IdeaCast({ child, project, cast, castReady, busy, onSet, onNew, onConfirm }: {
+export function IdeaCast({ child, project, cast, castReady, busy, onSet, onIdea, onNew, onConfirm }: {
   child: SidekickChild;
   project: WorkspaceProject;
   cast: CastMember[];
   castReady: boolean;
   busy: string;
   onSet: (plan: { characterIds: string[]; count?: number; genre?: (typeof COMIC_GENRES)[number] }) => void;
+  /** A3.4.2: the child saved a changed idea; the comic comes back with the new words and nothing else changed. */
+  onIdea: (project: WorkspaceProject) => void;
   onNew: () => void;
   onConfirm: (characterIds: string[]) => void;
 }) {
@@ -315,7 +388,7 @@ export function IdeaCast({ child, project, cast, castReady, busy, onSet, onNew, 
   return (
     <div className="step-enter space-y-5">
       <BugleyCompanion child={child} busy={!!busy} text={text} hint={hint} />
-      <IdeaCard idea={idea} />
+      <EditableIdea child={child} project={project} disabled={!!busy} onSaved={onIdea} />
       {gone && (
         <p role="status" className="rounded-2xl border-2 border-border bg-card p-3 font-semibold">
           A character you picked isn’t in My Characters any more, so they’re not in this comic. Your glow is safe.
@@ -361,13 +434,16 @@ export function IdeaCast({ child, project, cast, castReady, busy, onSet, onNew, 
           <div className={builders ? "grid grid-cols-3 gap-2 sm:grid-cols-5" : "grid grid-cols-2 gap-3 sm:grid-cols-3"}>
             {others.map((c) => {
               const otherLook = !!look && c.styleKey !== look;
+              // A3.4.2: a saved character named in the idea glows. It is only a hint; the child still taps to choose.
+              const inIdea = !otherLook && ideaMentions(idea, c.title);
               return (
                 <Button
                   key={c.id}
                   variant="outline"
-                  aria-label={otherLook ? `${c.title} (other drawing style, can't join this comic)` : `Choose ${c.title}`}
+                  aria-label={otherLook ? `${c.title} (other drawing style, can't join this comic)` : inIdea ? `Choose ${c.title}. ${c.title} is in your idea!` : `Choose ${c.title}`}
+                  data-in-idea={inIdea ? "true" : undefined}
                   disabled={!!busy || otherLook}
-                  className={`relative h-auto min-w-0 flex-col whitespace-normal rounded-lg p-2 ${otherLook ? "opacity-50" : ""}`}
+                  className={`relative h-auto min-w-0 flex-col whitespace-normal rounded-lg p-2 ${otherLook ? "opacity-50" : ""} ${inIdea ? "border-primary shadow-glow ring-3 ring-primary" : ""}`}
                   onClick={() => {
                     setPicking(builders);
                     onSet({ characterIds: [...ids, c.id] });
@@ -376,6 +452,7 @@ export function IdeaCast({ child, project, cast, castReady, busy, onSet, onNew, 
                   <img src={c.url} alt="" className="aspect-square w-full rounded-lg object-contain mix-blend-multiply" />
                   <span className={builders ? "font-semibold" : "font-display text-lg"}>{c.title}</span>
                   {otherLook && <span className="text-xs font-semibold text-muted-foreground">Other drawing style</span>}
+                  {inIdea && <span className="text-xs font-semibold">✨ In your idea!</span>}
                 </Button>
               );
             })}

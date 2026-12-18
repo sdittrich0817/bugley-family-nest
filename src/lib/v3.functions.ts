@@ -200,6 +200,53 @@ export const setV3IdeaPlan = createServerFn({ method: "POST" }).middleware([requ
   return loadWorkspace(context.supabase, context.userId, child.id, data.id);
 });
 
+/**
+ * A3.4.2: change the idea of an idea-first comic after "That's my idea!" (the child tapped Edit and saved). Only the
+ * idea words and their version are written; panels, pictures, characters, frozen copies, Story Memory and the comic
+ * name are left exactly as they are, and nothing is drawn or charged. The plan and ownership are checked first, an
+ * out-of-date or unchanged save costs no safety check, and the write is conditional on both the idea version and the
+ * comic's own timestamp, so it can never overwrite newer words or a panel saved on another screen.
+ */
+export const editV3Idea = createServerFn({ method: "POST" }).middleware([requireKidOrParentAuth]).inputValidator((i: unknown) => identity.extend({ idea: z.string().max(600), base: draftVersion.optional(), environment }).parse(i)).handler(async ({ data, context }) => {
+  if (!await familyHasAccess(context.supabase, context.userId, data.environment)) throw new Error(NAP);
+  const ci = await import("./comic-idea");
+  const s = await import("./studio.server");
+  const child = await s.loadChild(context.supabase, context.userId, data.childId);
+  if (!ci.ideaFirstAllowed(child.age_band)) throw new Error(ci.IDEA_SPROUTS);
+  if (!ci.ideaLongEnough(data.idea)) throw new Error("Tell me a little more. Who or what is your comic about?");
+  const { supabaseAdmin: a } = await import("@/integrations/supabase/client.server");
+  const { loadWorkspace } = await import("./workspace.server");
+  const read = async () => {
+    const { data: row } = await a.from("studio_creations").select("parent_id,child_id,kind,details,deleted_at,updated_at").eq("id", data.id).maybeSingle();
+    if (!row || row.parent_id !== context.userId || row.child_id !== child.id || row.kind !== "comic" || row.deleted_at) throw new Error(ci.IDEA_NOT_OWN);
+    return row;
+  };
+  const answer = async (saved: boolean, conflict: boolean) => {
+    const row = await read();
+    return { saved, conflict: conflict ? { idea: ((row.details as any)?.workspace?.originalIdea ?? "") as string, version: ci.savedIdeaVersion(row.details) } : null, project: await loadWorkspace(context.supabase, context.userId, child.id, data.id) };
+  };
+  const { aiWorkflow } = await import("./ai-attribution.server");
+  return aiWorkflow({ workflow: "comic", activityId: data.id }, async () => {
+    const old = await read();
+    const decision = ci.ideaEditDecision(old.details, data.base, data.idea);
+    if (decision.action === "refuse") throw new Error(decision.message);
+    if (decision.action === "conflict") return answer(false, true);
+    if (decision.action === "same") return answer(true, false);
+    (await import("./workspace")).assertWorkspaceIdle(old.details);
+    const g = await s.guardChildText(context.supabase, context.userId, child, data.idea, "story_idea");
+    if (g.decision !== "allowed") throw new Error(g.reply ?? "Try a made-up idea.");
+    const details = old.details as any;
+    const workspace = { ...details.workspace, originalIdea: data.idea, ideaVersion: decision.expect + 1 };
+    const r = await a.from("studio_creations").update({ details: { ...details, workspace }, updated_at: new Date().toISOString() }).eq("id", data.id).eq("parent_id", context.userId).eq("child_id", child.id).eq("kind", "comic").is("deleted_at", null)
+      .eq("updated_at", old.updated_at).or(decision.expect === 0 ? "details->workspace->ideaVersion.is.null,details->workspace->>ideaVersion.eq.0" : `details->workspace->>ideaVersion.eq.${decision.expect}`).select("id");
+    if (r.error) throw new Error("Your idea couldn’t save. Try again.");
+    const saved = (r.data?.length ?? 0) > 0;
+    // Nothing was written: another screen changed the idea (shown as a conflict) or the comic itself (try again).
+    if (!saved) { const now = await read(); return answer(false, ci.savedIdeaVersion(now.details) !== decision.expect); }
+    return answer(true, false);
+  });
+});
+
 export const readV3Character = createServerFn({ method: "POST" }).middleware([requireKidOrParentAuth]).inputValidator((i: unknown) => z.object({ childId: z.string().uuid(), description: z.string().trim().min(2).max(600), help: z.boolean().default(false), writing: z.boolean().default(false) }).parse(i)).handler(async ({ data, context }) => {
   // Plan check for every session (kid devices are also checked on entry): no AI help without a current family plan.
   if (!await familyHasAccess(context.supabase, context.userId)) throw new Error(NAP);

@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   IDEA_APPROVED, IDEA_CAST_PENDING, IDEA_LOOKS, IDEA_SPROUTS, IDEA_STARTED, addIdeaWords, ideaCastProblem, ideaComicDetails,
   ideaDrawProblem, ideaFirstAllowed, ideaLook, ideaSaveDecision, ideaSparks, ideaStageOf, savedIdeaVersion,
+  IDEA_EDIT_FINISHED, IDEA_EDIT_WRITING, ideaEditDecision, ideaMentions,
 } from "./comic-idea";
 import { workspaceOf } from "./workspace";
 import { comicSchema } from "./comic";
@@ -373,5 +374,163 @@ describe("A3.4.1 final: idea draft labels", () => {
     const { ideaDraftLabel } = await import("./comic-idea");
     expect(ideaDraftLabel("Spark Flies", "A dragon")).toBe("Spark Flies");
     expect(ideaDraftLabel("My comic idea", "")).toBe("My comic idea");
+  });
+});
+
+// ---------------- A3.4.2 polish ----------------
+/** An idea-first comic that has started: confirmed cast, a drawn panel with its words, frozen copies and Story Memory. */
+const started = (over: Record<string, unknown> = {}): Row => {
+  const d: any = ideaComicDetails(IDEA, 2, "Adventure", "cast");
+  delete d.workspace.ideaStage;
+  d.workspace.ideaVersion = 3; d.workspace.castVersions = { [PIP]: "2026-11-23T10:00:00.000Z" };
+  d.characterIds = [PIP]; d.styleKey = "cartoon";
+  d.pages[0].panels[0] = { ...d.pages[0].panels[0], description: "Pip sits on a hill looking at the moon.", image: `${P}/${C}/panel1.png`, prompt: "frozen drawing words" };
+  d.castSnapshot = [{ id: PIP, path: `${P}/${C}/frozen-pip.png`, dna: "pip dna" }];
+  d.storyMemory = { items: [{ kind: "place", excerpt: "a hill", panel: 0 }] };
+  return { id: COMIC, parent_id: P, child_id: C, kind: "comic", title: "My comic idea", style_key: "cartoon", details: { ...d, ...over }, deleted_at: null, updated_at: "2026-12-18T10:00:00.000Z" };
+};
+const edit = async (data: Record<string, unknown>) => (await fns()).editV3Idea({ ...ctx, data: { childId: C, id: COMIC, environment: env, ...data } } as never);
+const NEW = "  A dragon learns to swim… with Moss the 🐢!\n";
+
+describe("A3.4.2 rules (pure)", () => {
+  it("an idea edit is written only from the newest version, and unchanged words are never written", () => {
+    const d = started().details;
+    expect(ideaEditDecision(d, 3, NEW)).toEqual({ action: "write", expect: 3 });
+    expect(ideaEditDecision(d, 2, NEW)).toEqual({ action: "conflict", expect: 3 });
+    expect(ideaEditDecision(d, 3, IDEA)).toEqual({ action: "same", expect: 3 });
+  });
+  it("refuses finished comics, comics still writing their idea, and comics that never started from an idea", () => {
+    expect(ideaEditDecision(started({ finished: true }).details, 3, NEW)).toEqual({ action: "refuse", message: IDEA_EDIT_FINISHED });
+    expect(ideaEditDecision(ideaComicDetails(IDEA, 2), 1, NEW)).toEqual({ action: "refuse", message: IDEA_EDIT_WRITING });
+    expect(ideaEditDecision({ workspace: { v3: true, originalIdea: "" }, characterIds: [PIP] }, 0, NEW).action).toBe("refuse");
+    expect(ideaEditDecision(null, 0, NEW).action).toBe("refuse");
+  });
+  it("spots a saved character's name only as a whole name, whatever the capitals", () => {
+    expect(ideaMentions("Pip finds a map", "Pip")).toBe(true);
+    expect(ideaMentions("a map for PIP!", "pip")).toBe(true);
+    expect(ideaMentions("Pip’s big day", "Pip")).toBe(true);
+    expect(ideaMentions("where is captain  moss?", "Captain Moss")).toBe(true);
+    expect(ideaMentions("Pippa picks a tulip", "Pip")).toBe(false);
+    expect(ideaMentions("a dragon is scared", "Pip")).toBe(false);
+    expect(ideaMentions("Élodie rides", "élodie")).toBe(true);
+    expect(ideaMentions("a (b) c", "(b)")).toBe(true);
+    expect(ideaMentions("anything", "")).toBe(false);
+    expect(ideaMentions("a b", "a")).toBe(false);
+    expect(ideaMentions("", "Pip")).toBe(false);
+  });
+});
+
+describe("editV3Idea (server, A3.4.2)", () => {
+  it("changes only the idea words and their version: panels, pictures, cast, frozen copies, Story Memory and name stay byte-for-byte", async () => {
+    rows.push(started());
+    const before = structuredClone(rows[0]!);
+    const r = await edit({ idea: NEW, base: 3 });
+    expect(r.saved).toBe(true);
+    const after = rows[0]!;
+    expect(after.details.workspace.originalIdea).toBe(NEW);
+    expect(after.details.workspace.ideaVersion).toBe(4);
+    const strip = (row: Row) => { const c = structuredClone(row); delete c.details.workspace.originalIdea; delete c.details.workspace.ideaVersion; delete (c as any).updated_at; return c; };
+    expect(strip(after)).toEqual(strip(before));
+    expect(after.details.pages[0].panels[0].description).toBe("Pip sits on a hill looking at the moon.");
+    expect(after.details.castSnapshot).toEqual(before.details.castSnapshot);
+    expect(after.details.storyMemory).toEqual(before.details.storyMemory);
+    expect(after.title).toBe("My comic idea");
+    expect(r.project.workspace.originalIdea).toBe(NEW);
+    expect(guard).toHaveBeenCalledTimes(1);
+    expect(guard.mock.calls[0]![3]).toBe(NEW);
+    expect(guard.mock.calls[0]![4]).toBe("story_idea");
+    expect(charge).not.toHaveBeenCalled();
+    expect(paid).not.toHaveBeenCalled();
+    expect(writes.filter((w) => w.op !== "update")).toEqual([]);
+  });
+  it("works while choosing characters and keeps the comic at that step", async () => {
+    rows.push({ ...started(), details: { ...ideaComicDetails(IDEA, 4, "Adventure", "cast") } });
+    const r = await edit({ idea: NEW, base: 1 });
+    expect(r.saved).toBe(true);
+    expect(rows[0]!.details.workspace.ideaStage).toBe("cast");
+    expect(rows[0]!.details.characterIds).toEqual([]);
+  });
+  it("unchanged words cost no safety check and write nothing", async () => {
+    rows.push(started());
+    const r = await edit({ idea: IDEA, base: 3 });
+    expect(r.saved).toBe(true);
+    expect(guard).not.toHaveBeenCalled();
+    expect(writes).toEqual([]);
+  });
+  it("an older screen never overwrites newer words, and costs no safety check", async () => {
+    rows.push(started());
+    const r = await edit({ idea: NEW, base: 2 });
+    expect(r).toMatchObject({ saved: false, conflict: { idea: IDEA, version: 3 } });
+    expect(rows[0]!.details.workspace.originalIdea).toBe(IDEA);
+    expect(guard).not.toHaveBeenCalled();
+    expect(writes).toEqual([]);
+  });
+  it("the write itself is conditional on the idea version and the comic's timestamp", async () => {
+    rows.push(started());
+    await edit({ idea: NEW, base: 3 });
+    const upd = writes.find((w) => w.op === "update")!;
+    expect(upd.filters).toContainEqual(["or", "details->workspace->>ideaVersion.eq.3"]);
+    expect(upd.filters).toContainEqual(["eq", "updated_at", "2026-12-18T10:00:00.000Z"]);
+    expect(upd.filters).toContainEqual(["eq", "parent_id", P]);
+    expect(upd.filters).toContainEqual(["eq", "child_id", C]);
+  });
+  it("a panel saved on another screen during the check is never overwritten", async () => {
+    rows.push(started());
+    guard.mockImplementation(async () => { rows[0]!.details.pages[0].panels[1].description = "Saved elsewhere meanwhile"; rows[0]!.updated_at = "2026-12-18T10:00:05.000Z"; return { decision: "allowed", reply: undefined, eventId: undefined }; });
+    const r = await edit({ idea: NEW, base: 3 });
+    expect(r).toMatchObject({ saved: false, conflict: null });
+    expect(rows[0]!.details.pages[0].panels[1].description).toBe("Saved elsewhere meanwhile");
+    expect(rows[0]!.details.workspace.originalIdea).toBe(IDEA);
+    expect(r.project.updatedAt).toBe("2026-12-18T10:00:05.000Z");
+  });
+  it("another screen's idea edit during the check is reported as a conflict", async () => {
+    rows.push(started());
+    guard.mockImplementation(async () => { rows[0]!.details.workspace.originalIdea = "Other screen"; rows[0]!.details.workspace.ideaVersion = 4; return { decision: "allowed", reply: undefined, eventId: undefined }; });
+    const r = await edit({ idea: NEW, base: 3 });
+    expect(r).toMatchObject({ saved: false, conflict: { idea: "Other screen", version: 4 } });
+  });
+  it("a blocked idea is never saved and the child's reply comes back", async () => {
+    rows.push(started());
+    guard.mockImplementation(async () => ({ decision: "blocked", reply: "Let's keep real names private!", eventId: undefined }));
+    await expect(edit({ idea: "My friend Sam Jones at 12 Elm St", base: 3 })).rejects.toThrow("Let's keep real names private!");
+    expect(rows[0]!.details.workspace.originalIdea).toBe(IDEA);
+    expect(writes).toEqual([]);
+  });
+  it("refuses Sprouts and too-short words before any safety check or write", async () => {
+    rows.push(started());
+    await expect(edit({ idea: " a ", base: 3 })).rejects.toThrow(/a little more/);
+    child.age_band = "sprouts";
+    await expect(edit({ idea: NEW, base: 3 })).rejects.toThrow(IDEA_SPROUTS);
+    expect(guard).not.toHaveBeenCalled();
+    expect(writes).toEqual([]);
+  });
+  it("refuses a finished comic, a character-first or older comic, and a comic that is being drawn", async () => {
+    rows.push(started({ finished: true }));
+    await expect(edit({ idea: NEW, base: 3 })).rejects.toThrow(IDEA_EDIT_FINISHED);
+    rows = [{ ...started(), details: { workspace: { v3: true, originalIdea: "" }, characterIds: [PIP], pages: [] } }];
+    await expect(edit({ idea: NEW })).rejects.toThrow(/your own comic idea/);
+    rows = [{ ...started(), details: { characterIds: [PIP], pages: [] } }];
+    await expect(edit({ idea: NEW })).rejects.toThrow(/your own comic idea/);
+    rows = [started({ paintState: "painting" })];
+    await expect(edit({ idea: NEW, base: 3 })).rejects.toThrow(/still being painted/);
+    expect(guard).not.toHaveBeenCalled();
+    expect(writes).toEqual([]);
+  });
+  it("can't touch another family's, another child's or a deleted comic", async () => {
+    rows.push({ ...started(), parent_id: "other-parent", child_id: "other-child" });
+    await expect(edit({ idea: NEW, base: 3 })).rejects.toThrow(/your own comic idea/);
+    rows = [{ ...started(), deleted_at: "2026-12-01T00:00:00.000Z" }];
+    await expect(edit({ idea: NEW, base: 3 })).rejects.toThrow(/your own comic idea/);
+    rows = [];
+    await expect(edit({ idea: NEW, base: 3 })).rejects.toThrow(/your own comic idea/);
+    expect(guard).not.toHaveBeenCalled();
+  });
+  it("needs the family's current plan before anything else", async () => {
+    rows.push(started());
+    const { familyHasAccess } = await import("./billing.functions");
+    vi.mocked(familyHasAccess).mockResolvedValueOnce(false);
+    await expect(edit({ idea: NEW, base: 3 })).rejects.toThrow(/Studio plan/);
+    expect(guard).not.toHaveBeenCalled();
+    expect(writes).toEqual([]);
   });
 });

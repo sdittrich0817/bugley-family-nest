@@ -125,3 +125,32 @@ export function addIdeaWords(current: string, idea: string, max = 600) {
   if (current.includes(words)) return current;
   return `${current.trimEnd()} ${words}`.slice(0, max);
 }
+
+// ---------------- A3.4.2 polish ----------------
+export const IDEA_EDIT_FINISHED = "Your comic is finished, so your idea stays as it is.";
+export const IDEA_EDIT_WRITING = "Finish writing your idea first.";
+
+/**
+ * Editing the idea after "That's my idea!" (only when the child taps Edit and saves). The words change, nothing else:
+ * panels, pictures, characters, frozen copies, Story Memory and drawing instructions never read the idea. The screen
+ * sends the idea version it last saw; an older one is a conflict and is never written. Unchanged words cost nothing.
+ */
+export function ideaEditDecision(details: unknown, base: number | undefined, idea: string):
+  { action: "refuse"; message: string } | { action: "conflict" | "same" | "write"; expect: number } {
+  if (!isIdeaComic(details)) return { action: "refuse", message: IDEA_NOT_OWN };
+  if (ideaStageOf(details) === "idea") return { action: "refuse", message: IDEA_EDIT_WRITING };
+  if ((details as { finished?: unknown }).finished) return { action: "refuse", message: IDEA_EDIT_FINISHED };
+  const expect = savedIdeaVersion(details);
+  if (base !== undefined && base !== expect) return { action: "conflict", expect };
+  if ((details as { workspace?: { originalIdea?: unknown } }).workspace?.originalIdea === idea) return { action: "same", expect };
+  return { action: "write", expect };
+}
+
+/** Does the idea name this saved character? Whole-name match only, ignoring capitals; no AI. "Pip's map" names Pip,
+ * "Pippa" and "tulip" don't. The child still taps to choose, and might mean a different Pip. */
+export function ideaMentions(idea: string, name: string) {
+  const n = name.replace(/\s+/g, " ").trim();
+  if (n.length < 2 || !idea) return false;
+  const body = n.split(" ").map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s+");
+  try { return new RegExp(`(^|[^\\p{L}\\p{N}])${body}($|[^\\p{L}\\p{N}])`, "iu").test(idea); } catch { return false; }
+}

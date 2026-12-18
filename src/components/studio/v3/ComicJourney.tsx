@@ -28,7 +28,7 @@ import { ComicSlideshow } from "./ComicSlideshow";
 import { StoryBookPreview } from "./StoryBookPreview";
 import { StoryPageDesign } from "./StoryPageDesign";
 import { ChangeChoices, CoverPicker, GlowConfirm } from "./PictureChoices";
-import { IdeaCard, IdeaCast, IdeaEntry } from "./IdeaStart";
+import { EditableIdea, IdeaCast, IdeaEntry } from "./IdeaStart";
 import { ideaFirstAllowed, addIdeaWords } from "@/lib/comic-idea";
 import {
   getV3CharacterDraft,
@@ -292,6 +292,12 @@ export function ComicJourney({
   const selectedIds: string[] = project?.details.characterIds ?? project?.details.characters ?? [];
   const ideaStage = project?.kind === "comic" ? project.workspace.ideaStage : undefined;
   const ideaComic = project?.kind === "comic" && !!project.workspace.ideaStart;
+  // A3.4.2: a saved idea edit brings back the same comic with new idea words only; words being typed in a panel stay.
+  const ideaEdited = (next: WorkspaceProject) => {
+    if (projectRef.current && next.updatedAt !== projectRef.current.updatedAt) skipSync.current = true;
+    projectRef.current = next;
+    setProject(next);
+  };
   // A3.4.1: reopening an idea-first comic during character creation brings back the character words (one card only).
   const linkedChecked = useRef<string | null>(null);
   useEffect(() => {
@@ -1074,6 +1080,8 @@ export function ComicJourney({
         genre: project?.details.genre,
         panels: comicPanels.filter((p) => p.image).map((p) => p.description),
         memory: liveMemory(readMemory(project?.details.storyMemory), comicPanels),
+        // A3.4.2: an idea-first comic's name ideas may also use the child's own saved idea words.
+        idea: ideaComic ? project?.workspace.originalIdea : null,
       })
     : [];
   // While the name is still temporary it is left out of the cover words, so it can never decide who is on the cover.
@@ -1089,7 +1097,7 @@ export function ComicJourney({
       {nameIdeas.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {nameIdeas.map((idea) => (
-            <Button key={idea} variant="outline" disabled={!!busy} onClick={() => void saveName(idea)}>
+            <Button key={idea} variant="outline" className="h-auto min-h-9 max-w-full whitespace-normal text-left" disabled={!!busy} onClick={() => void saveName(idea)}>
               {idea}
             </Button>
           ))}
@@ -1624,6 +1632,7 @@ export function ComicJourney({
             castReady={castFetched}
             busy={busy}
             onSet={(plan) => void setIdeaPlanNow(plan)}
+            onIdea={ideaEdited}
             onNew={newIdeaCharacter}
             onConfirm={(ids) => void setIdeaPlanNow({ characterIds: ids }, true)}
           />
@@ -1972,7 +1981,7 @@ export function ComicJourney({
               )}
               {ideaComic && project.workspace.originalIdea && !finaleOn && (
                 at === 0 && editing && !changing && !item?.image ? (
-                  <IdeaCard idea={project.workspace.originalIdea}>
+                  <EditableIdea child={child} project={project} disabled={!!busy} onSaved={ideaEdited}>
                     <Button
                       type="button"
                       variant="outline"
@@ -1982,9 +1991,9 @@ export function ComicJourney({
                       <Lightbulb />
                       Use my idea words
                     </Button>
-                  </IdeaCard>
+                  </EditableIdea>
                 ) : (
-                  <IdeaCard small idea={project.workspace.originalIdea} />
+                  <EditableIdea small child={child} project={project} disabled={!!busy} onSaved={ideaEdited} />
                 )
               )}
               {changing ? (

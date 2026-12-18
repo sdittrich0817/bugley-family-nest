@@ -43,7 +43,9 @@ export function nounPhrases(text: string, avoid: string[] = []): string[][] {
 }
 
 /** Up to three optional comic names from the child's own words. */
-export function comicTitleIdeas(input: { names: string[]; genre?: string | null; panels: (string | null | undefined)[]; memory?: { kind: string; excerpt: string }[] }): string[] {
+/** A3.4.2: an idea-first comic may also pass the child's saved (safety-checked) idea. Panel words still come first;
+ * the idea gets one of the two "… and the …" places when it has something to offer, and fills both when no panel does. */
+export function comicTitleIdeas(input: { names: string[]; genre?: string | null; panels: (string | null | undefined)[]; memory?: { kind: string; excerpt: string }[]; idea?: string | null }): string[] {
   const names = [...new Set(input.names.map((n) => clean(n)).filter(Boolean))];
   const lead = names[0];
   const ideas: string[] = [];
@@ -55,10 +57,12 @@ export function comicTitleIdeas(input: { names: string[]; genre?: string | null;
     // Story Memory excerpts are exact child words; prefer things and places, then the panels themselves in order.
     const fromMemory = (input.memory ?? []).filter((m) => m.kind === "object" || m.kind === "place").flatMap((m) => nounPhrases(`the ${m.excerpt.replace(/^(a|an|the)\s+/i, "")}`, names));
     const fromPanels = input.panels.flatMap((p) => nounPhrases(p ?? "", names));
-    for (const phrase of [...fromMemory, ...fromPanels]) {
-      if (ideas.length >= 2) break;
-      add(`${lead} and the ${titleCase(phrase)}`);
-    }
+    const own = [...fromMemory, ...fromPanels];
+    const fromIdea = nounPhrases(input.idea ?? "", names);
+    const fill = (phrases: string[][], upTo: number) => { for (const phrase of phrases) { if (ideas.length >= upTo) break; add(`${lead} and the ${titleCase(phrase)}`); } };
+    fill(own, fromIdea.length ? 1 : 2);
+    fill(fromIdea, 2);
+    fill(own, 2);
     if (names.length > 1) add(names.length === 2 ? `${names[0]} and ${names[1]}` : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
     const kind = KIND_WORDS[input.genre ?? ""] ?? "Comic";
     add(`${possessive(lead)} ${kind}`);

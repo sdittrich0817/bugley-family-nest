@@ -35,3 +35,30 @@ describe("comic name ideas (A3.1)", () => {
       expect(intendedCoverCast(idea, cast).mode).toBe("default");
   });
 });
+
+describe("comic name ideas from the idea (A3.4.2)", () => {
+  const base = { names: ["Spark"], genre: "Adventure" };
+  it("uses the child's own idea words when no panel has anything to offer", () => {
+    expect(comicTitleIdeas({ ...base, panels: [], idea: "A dragon is scared to fly over the big purple mountain." })).toEqual(["Spark and the Dragon", "Spark and the Big Purple Mountain", "Spark’s Adventure"]);
+  });
+  it("keeps a panel idea first and gives the idea one place", () => {
+    expect(comicTitleIdeas({ ...base, panels: ["Spark finds a shiny map.", "Spark climbs the tall tower."], idea: "Spark looks for the lost crown" })).toEqual(["Spark and the Shiny Map", "Spark and the Lost Crown", "Spark’s Adventure"]);
+  });
+  it("never invents words: every word comes from the idea, the panels, the names or the chosen kind", () => {
+    const idea = "A tiny robot wants the golden key";
+    const allowed = new Set(`${idea} spark and the adventure spark’s`.toLowerCase().split(/\s+/));
+    for (const t of comicTitleIdeas({ ...base, panels: [], idea })) for (const w of t.toLowerCase().split(/\s+/)) expect(allowed.has(w)).toBe(true);
+  });
+  it("is unchanged for comics without an idea (character-first and older comics)", () => {
+    const input = { ...base, panels: ["Spark finds a shiny map.", "Spark climbs the tall tower."] };
+    const before = comicTitleIdeas(input);
+    expect(before).toEqual(["Spark and the Shiny Map", "Spark and the Tall Tower", "Spark’s Adventure"]);
+    expect(comicTitleIdeas({ ...input, idea: null })).toEqual(before);
+    expect(comicTitleIdeas({ ...input, idea: "" })).toEqual(before);
+    expect(comicTitleIdeas({ ...input, idea: "flying fast" })).toEqual(before);
+  });
+  it("still offers nothing without an approved character name, and at most three", () => {
+    expect(comicTitleIdeas({ names: [], panels: [], idea: "A dragon finds the moon" })).toEqual([]);
+    expect(comicTitleIdeas({ names: ["Spark", "Moss"], genre: "Space", panels: ["They see a comet and a moon."], idea: "a rocket, a planet and the stars" }).length).toBeLessThanOrEqual(3);
+  });
+});

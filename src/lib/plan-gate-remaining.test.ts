@@ -84,6 +84,7 @@ const gated: [string, ReturnType<typeof run>, boolean][] = [
   ["drawing an avatar picture", run("bug-avatar", "generateBugPicture", { words: "a spotty bug", bug: starterBug("seed"), op: ITEM }), false],
   ["avatar design from words", run("bug-avatar", "designBugFromWords", { words: "a spotty bug" }), false],
   ["renaming a creation", run("studio", "updateCreation", { id: ITEM, title: "New name" }), false],
+  ["editing a comic idea", run("v3", "editV3Idea", { id: ITEM, idea: "A fox finds a map", ...ENV }), true],
   ["formatting a story page", run("v3", "formatV3Story", { id: ITEM, updatedAt: "x", itemId: ITEM, layout: STORY_LAYOUTS[0], chapter: "One" }), false],
 ];
 const NAP = /nap|Studio plan|plan first|wake Bugley/i;
