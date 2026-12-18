@@ -201,6 +201,8 @@ export const setV3IdeaPlan = createServerFn({ method: "POST" }).middleware([requ
 });
 
 export const readV3Character = createServerFn({ method: "POST" }).middleware([requireKidOrParentAuth]).inputValidator((i: unknown) => z.object({ childId: z.string().uuid(), description: z.string().trim().min(2).max(600), help: z.boolean().default(false), writing: z.boolean().default(false) }).parse(i)).handler(async ({ data, context }) => {
+  // Plan check for every session (kid devices are also checked on entry): no AI help without a current family plan.
+  if (!await familyHasAccess(context.supabase, context.userId)) throw new Error(NAP);
   const s = await import("./studio.server"); const child = await s.loadChild(context.supabase, context.userId, data.childId);
   const { aiWorkflow } = await import("./ai-attribution.server");
   return aiWorkflow({ workflow: 'studio' }, async () => {
@@ -252,6 +254,8 @@ export const startV3Creation = createServerFn({ method: "POST" }).middleware([re
 
 /** Saved child words are never replaced by the optional sparks. */
 export const helpV3Scene = createServerFn({ method: "POST" }).middleware([requireKidOrParentAuth]).inputValidator((i: unknown) => identity.extend({ text: z.string().max(20000), itemId: z.string().uuid().optional(), help: z.boolean().default(false), writing: z.boolean().default(false) }).parse(i)).handler(async ({ data, context }) => {
+  // Plan check for every session (kid devices are also checked on entry): no AI help without a current family plan.
+  if (!await familyHasAccess(context.supabase, context.userId)) throw new Error(NAP);
   const s = await import("./studio.server"); const child = await s.loadChild(context.supabase, context.userId, data.childId);
   const p = await (await import("./workspace.server")).loadWorkspace(context.supabase, context.userId, child.id, data.id);
   const { aiWorkflow } = await import("./ai-attribution.server");

@@ -23,3 +23,8 @@ export function hasAccess(sub: SubLike, now = new Date()): boolean {
   if (sub.status === "canceled") return !!end && end > now;
   return false;
 }
+
+/** Which payments environment this server build runs in. Decided from the build's own payments key, never from a request. */
+export function serverPaymentsEnv(token: string | null | undefined): "sandbox" | "live" {
+  return token?.startsWith("pk_live_") ? "live" : "sandbox";
+}

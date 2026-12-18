@@ -51,6 +51,8 @@ export const startWorkspace = createServerFn({ method: "POST" }).middleware([req
 });
 
 export const interpretWorkspace = createServerFn({ method: "POST" }).middleware([requireKidOrParentAuth]).inputValidator((i: unknown) => identity.parse(i)).handler(async ({ data, context }) => {
+  // Plan check for every session: no AI reading of the idea without a current family plan.
+  if (!await familyHasAccess(context.supabase, context.userId)) throw new Error("Ask a grown-up to open your Studio plan.");
   const s = await import("./studio.server"); const child = await s.loadChild(context.supabase, context.userId, data.childId);
   const { loadWorkspace, persistWorkspace } = await import("./workspace.server");
   const project = await loadWorkspace(context.supabase, context.userId, child.id, data.id);

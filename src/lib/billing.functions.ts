@@ -5,7 +5,7 @@ import { z } from "zod";
 import type Stripe from "stripe";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { type StripeEnv, createStripeClient, getStripeErrorMessage } from "@/lib/stripe.server";
-import { hasAccess, planForPrice, PRICE_IDS, TRIAL_DAYS } from "@/lib/billing";
+import { hasAccess, planForPrice, PRICE_IDS, serverPaymentsEnv, TRIAL_DAYS } from "@/lib/billing";
 import { requireParentDevice } from './parent-device.functions';
 
 const envSchema = z.enum(["sandbox", "live"]);
@@ -16,8 +16,12 @@ async function latestSub(sb: any, userId: string, env: StripeEnv) {
   return data as null | { status: string; price_id: string; current_period_end: string | null; cancel_at_period_end: boolean | null; stripe_customer_id: string };
 }
 
-export async function familyHasAccess(sb: any, userId: string, env: StripeEnv) {
-  return hasAccess(await latestSub(sb, userId, env));
+/** The plan is always looked up in the server's own payments environment. A caller-supplied environment can only
+ * agree with it: a different one is refused, so a test-mode plan can never open a live build (or the reverse). */
+export async function familyHasAccess(sb: any, userId: string, env?: StripeEnv) {
+  const own = serverPaymentsEnv(import.meta.env["VITE_PAYMENTS_CLIENT_TOKEN"] as string | undefined);
+  if (env && env !== own) return false;
+  return hasAccess(await latestSub(sb, userId, own));
 }
 
 export const getBillingStatus = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
