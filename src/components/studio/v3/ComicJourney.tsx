@@ -94,6 +94,10 @@ type CharacterFacts = {
   question: string;
   ideas: string[];
 };
+/** What a picture change really promises, in the A3.3 wording, wherever a child asks for one. */
+export const CHANGE_PROMISE =
+  "Tell Bugley what you’d like to change in this picture. Bugley tries to keep the rest the same, but some little things might look a bit different.";
+
 export function ComicJourney({
   child,
   projectId,
@@ -1837,21 +1841,28 @@ export function ComicJourney({
                 >
                   Keep working on it
                 </Button>
-                {project.kind !== "picture" && (
-                  <Button
-                    variant="outline"
-                    disabled={!!busy}
-                    onClick={() =>
-                      void run("Opening your book…", async () => {
-                        const b = await book({ data: { childId: child.id, creationId: project.id, environment: env } });
-                        onBook(b.id);
-                      })
-                    }
-                  >
-                    <BookOpen />
-                    Make a book
-                  </Button>
-                )}
+                {project.kind !== "picture" &&
+                  (project.details.bookId ? (
+                    // Already a chapter of a book: go to that book. Nothing is made, changed or charged.
+                    <Button variant="outline" disabled={!!busy} onClick={() => onBook(project.details.bookId)}>
+                      <BookOpen />
+                      Open my book
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="outline"
+                      disabled={!!busy}
+                      onClick={() =>
+                        void run("Opening your book…", async () => {
+                          const b = await book({ data: { childId: child.id, creationId: project.id, environment: env } });
+                          onBook(b.id);
+                        })
+                      }
+                    >
+                      <BookOpen />
+                      Make a book
+                    </Button>
+                  ))}
               </div>
             </div>
           ) : (
@@ -1894,9 +1905,8 @@ export function ComicJourney({
                     : help?.question
                       ? "Add a detail if you want, or keep your idea as it is. Your call!"
                       : changing
-                        ? project.kind === "comic"
-                          ? "Tell Bugley what you’d like to change in this picture. Bugley tries to keep the rest the same, but some little things might look a bit different."
-                          : "Say exactly what to change. Bugley keeps everything else the same."
+                        ? // The same honest promise for comics, stories and pictures: a change is Bugley's best try.
+                          CHANGE_PROMISE
                         : finaleOn
                           ? "Give it a name if you like, pick a cover, then publish it to your shelf."
                           : drawnComic
@@ -2282,6 +2292,7 @@ export function ComicJourney({
                     {(project.kind === "picture" ? project.images[0] : item?.image) && (
                       <Button
                         variant="secondary"
+                        className="h-auto min-h-9 max-w-full whitespace-normal"
                         disabled={!!busy}
                         onClick={() => {
                           setChanging(true);
@@ -2365,6 +2376,7 @@ export function ComicJourney({
               {project.kind === "picture" && project.details.mode === "sketch" && (
                 <Button
                   variant="secondary"
+                  className="h-auto min-h-9 max-w-full whitespace-normal"
                   disabled={!!busy}
                   onClick={() =>
                     void run("Finishing your picture…", async () => {
@@ -2517,6 +2529,7 @@ export function ComicJourney({
                     {project.details.cover && (
                       <Button
                         variant="outline"
+                        className="h-auto min-h-9 max-w-full whitespace-normal"
                         disabled={!!busy}
                         onClick={() =>
                           void run("Painting the cover…", async () => {

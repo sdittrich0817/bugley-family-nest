@@ -46,7 +46,7 @@
 - [ ] Go live with real payments (blocked: Shea claims the payments account and verifies the business in the Payments tab).
 - [x] Image pipeline, admin Image Models + Style Recipes, 10 art styles, Character Creator, Picture Maker.
 - [x] Build Story Maker: map, child-authored pages, continuity coaching, locked-style illustrations, chapters and album flipbook.
-- [ ] Verify complete Story Maker finish/cover and chapter continuation with a longer live test (first-page save, illustration and album reopen verified; further drawings require more glow).
+- [ ] Verify complete Story Maker finish/cover and chapter continuation with a longer live test (first-page save, illustration and album reopen verified; further drawings require more glow). Dec 18: finish, free cover, reopen and Chapter 2 linking passed with stand-ins only; real drawings still unverified.
 - [x] Configure Replicate models; a live story illustration rendered and reopened successfully.
 - [x] Comic Maker (one-shot comics, layouts, panels, text layers, cover, flipbook)
 - [x] Multi-chapter Books (Story Bible, chapters, Book Builder, print counter, Hub view)
@@ -59,7 +59,7 @@
 - [ ] Confirm Lulu product codes and the 24-page softcover minimum with Lulu (blocked: Lulu account).
 - [x] Rebuild Tell a Story with Bugley Steps, hidden age-sized beats, child-authored pages, automatic illustrations/cover and chapter continuation; live first-page save/image/reopen and three screen widths checked.
 - [x] Rebuild Build a Comic with guided panels, genre-aware setup, automatic layouts/camera/bubbles, editable speech/sound effects, covers and Issue 2; live panel save/image/reopen and no-glow speech/sound changes verified.
-- [ ] Verify complete comic cover, Issue 2 and multi-issue print preview live (first panel and speech verified; finishing the test comic needs more daily glow).
+- [ ] Verify complete comic cover, Issue 2 and multi-issue print preview live (first panel and speech verified; finishing the test comic needs more daily glow). Dec 18: cover, publish, reopen and Issue 2 linking passed with stand-ins only; real Issue 2 drawing and print preview still unverified.
 - [x] Rebuild PLAY with four launch games, illustrated previews, bounded rounds, family scores/rewards, Bugdex, safe doodle vision and shared admin sticker library; all four games, new one-glow sticker, saved collection/results and three screen sizes verified live; 117 tests passed.
 - [ ] Verify sibling pass-and-play with a second family child (blocked: only one child exists); test bulk admin generation at scale before growing the starter library to thousands.
 - [x] Add ages-7+ Bugley Guesses, admin-managed Mystery Manor, Glow Dash with bounded spoken remixes and family sharing; both guessing roles, solved case, dash/remix/share readback, saved rewards and three menu sizes verified.
@@ -148,6 +148,9 @@
 - [x] A3.4.1 paid acceptance test finished Nov 25 after Shea raised the cap to $2.05: both panels drawn first try, 3 Glow each, ledger matched; actual ≈$2.30 (≈$0.25 over the cap, reported). A3.4.1 was then published with the AI cost audit. (Status corrected Dec 18 from the paid-acceptance report and publication record.)
 - [x] A3.4.2 polish built in preview only (Dec 18, approved by Shea): "Edit my idea" on the idea card (explicit save, existing safety check, version-safe, changes only the idea), saved characters named in the idea glow as a hint, and comic-name ideas may use the idea's own words (no AI). 1001 tests pass; stand-in walkthroughs at ages 6/8/11 × 320/390/820/1280 with reload, character-first and finished comics, and Glow-check Cancel: 0 Glow, 0 drawings, no real family data. Not published; not checked on a real device or with real accounts.
 - [ ] Publish A3.4.2 — waits on Shea's approval.
+- [x] Studio "finish and continue" pass, preview only (Dec 18, approved by Shea): audited and exercised finishing, reopening, the book path and next chapter/issue for comics, stories and pictures with stand-ins. Fixed: honest change wording for stories and pictures; "Open my book" instead of a failing "Make a book" on work already in a book; book chapters made in Create now open in Create; the "Last time…" recap stays visible and the new chapter names its star; keyboard button no longer hides the chapter box while microphones are off; a Create comic's idea can't be changed through the older save; four narrow-phone button/header spills. 1019 tests pass; 75 stand-in walkthroughs (ages 6/8/11 × 320/390/820/1280): 0 real Glow, 0 drawings, no real family data. Not published.
+- [ ] Decide how Issue 2 / the next chapter should work (waits on Shea): today it opens in the older editor with age-fixed panels, the live character instead of Issue 1's frozen copies, hidden scene planning, no "Love it / Change it" and no Glow check with Cancel; it is also missing from "Pick up where you left off".
+- [ ] Real-drawing acceptance of finishing and continuing (story page, story cover, picture print-ready, book cover, next issue panel) — not run; needs Shea's approval and a cap.
 - [x] Shea reviewed and approved publishing the cover correction.
 - [x] Cover rule vs. child's words: fixed and published (child's words decide the cover cast).
 

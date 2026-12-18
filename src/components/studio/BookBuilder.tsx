@@ -65,7 +65,7 @@ export function BookBuilder({
   chat: BugleyChat;
   bookId: string | null;
   onBook: (id: string) => void;
-  onOpenChapter: (kind: "story" | "comic", id: string) => void;
+  onOpenChapter: (kind: "story" | "comic", id: string, recap?: string) => void;
 }) {
   const env = getStripeEnvironment();
   const qc = useQueryClient();
@@ -500,7 +500,7 @@ export function BookBuilder({
                     setNewCast([]);
                     setChapterStep(0);
                     chat.say(r.recap);
-                    onOpenChapter(r.kind, r.chapterId);
+                    onOpenChapter(r.kind, r.chapterId, r.recap);
                   })
                 }
               >
@@ -795,14 +795,17 @@ function BookWords({
             <Mic />
           </Button>
         )}
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label={`Type ${label.toLowerCase()}`}
-          onClick={() => setTyping(!typing)}
-        >
-          <Keyboard />
-        </Button>
+        {/* The keyboard button swaps between saying and typing. With microphones off the box simply stays open. */}
+        {CHILD_VOICE_ENABLED && (
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label={`Type ${label.toLowerCase()}`}
+            onClick={() => setTyping(!typing)}
+          >
+            <Keyboard />
+          </Button>
+        )}
         <Button
           variant="ghost"
           size="icon"

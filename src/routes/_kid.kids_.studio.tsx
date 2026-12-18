@@ -85,7 +85,9 @@ function Studio({ child }: { child: SidekickChild & { age_band: Band } }) {
       setView(kind);
     } catch(e) { toast.error(e instanceof Error ? e.message : "That creation couldn’t open."); }
   };
-  const openChapter = (kind: "story" | "comic", id: string) => { setInBook(true); if (kind === "story") { setStoryId(id); setView("story"); } else { setComicId(id); setView("comic"); } };
+  // A chapter opens in the same screen the album would use: Create for work made there, the older editor otherwise.
+  const [chapterRecap, setChapterRecap] = useState("");
+  const openChapter = (kind: "story" | "comic", id: string, recap = "") => { setInBook(true); setChapterRecap(recap); void openSaved(kind, id); };
   useEffect(() => {
     const id = view === "comic" ? comicId : view === "story" ? storyId : view === "picture" ? pictureId : null;
     if (id && (view === "comic" || view === "story" || view === "picture") && (search.project !== id || search.kind !== view)) void navigate({ to: "/kids/studio", search: { project: id, kind: view }, replace: true });
@@ -109,7 +111,6 @@ function Studio({ child }: { child: SidekickChild & { age_band: Band } }) {
         {view !== "home"
           ? <Button variant="ghost" onClick={() => { if (storyDirty && !window.confirm("Leave without saving your latest words?")) return; setStoryDirty(false); if (inBook && (view === "story" || view === "comic")) { setView("book"); } else { setInBook(false); setView("home"); void navigate({ to: "/kids/studio", search: {}, replace: true }); } }}><ArrowLeft className="size-5" />{inBook && (view === "story" || view === "comic") ? "My book" : "Studio"}</Button>
           : <Link to="/kids" className="flex items-center gap-2 rounded-full px-3 py-2 font-semibold hover:bg-muted"><ArrowLeft className="size-5" />{sprouts ? "Home" : "Kid Zone"}</Link>}
-        <span className="flex items-center gap-2"></span>
         {glow ? <GlowMeter compact total={glow.total} allowance={glow.allowance} stage={child.bugley_stage} /> : <span className="h-10 w-32" />}
       </div>
     </header>
@@ -119,7 +120,7 @@ function Studio({ child }: { child: SidekickChild & { age_band: Band } }) {
         {view !== "album" && <DrawingRestNotice />}
         {view === "create" ? <BugleyStep child={child} question="What do you want to make?" choices={CREATE_CHOICES} allowOwnIdea={false} onBack={() => setView("home")} onChoose={(c) => { const v = c.key as View; if (v === "comic") { void navigate({ to: "/kids/studio/v3", search: { kind: "comic" } }); return; } if (v === "story") setStoryId(null); setInBook(false); setView(v); }} />
           : view === "home" ? <StudioDashboard child={child} glow={glow} onAlbum={() => setView("album")} />
-          : view === "picture" || view === "story" || view === "comic" ? <CreativeWorkspace key={`${view}-${child.id}`} child={child} kind={view} projectId={view === "comic" ? comicId : view === "story" ? storyId : pictureId} chat={chat} onDirty={setStoryDirty} onProject={(id) => { if (view === "comic") setComicId(id); else if (view === "story") setStoryId(id); else setPictureId(id); void navigate({ to: "/kids/studio", search: { project: id, kind: view }, replace: true }); }} onBook={(id) => { setBookId(id); setView("book"); }} />
+          : view === "picture" || view === "story" || view === "comic" ? <CreativeWorkspace key={`${view}-${child.id}`} child={child} kind={view} projectId={view === "comic" ? comicId : view === "story" ? storyId : pictureId} chat={chat} intro={inBook ? chapterRecap : ""} onDirty={setStoryDirty} onProject={(id) => { if (view === "comic") setComicId(id); else if (view === "story") setStoryId(id); else setPictureId(id); void navigate({ to: "/kids/studio", search: { project: id, kind: view }, replace: true }); }} onBook={(id) => { setBookId(id); setView("book"); }} />
           : view === "character" ? <CharacterFlow child={child} chat={chat} onDone={() => setView("home")} onBack={() => setView("home")} />
           : view === "book" ? <BookBuilder key={bookId ?? "new"} child={child} chat={chat} bookId={bookId} onBook={setBookId} onOpenChapter={openChapter} />
           : <Album onPicture={(id) => void openSaved("picture", id)} child={child} onStory={(id) => void openSaved("story", id)} onComic={(id) => void openSaved("comic", id)} onBook={(id) => { setBookId(id); setView("book"); }} />}

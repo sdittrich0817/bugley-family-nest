@@ -82,7 +82,8 @@ export const startChapter = createServerFn({ method: "POST" }).middleware([requi
   book.data.characterIds = [...book.data.characterIds, ...added];
   book.data.bible = { ...r.bible, cast: [...r.bible.cast, ...added.map((id) => ({ id, note: "" }))] };
   book.data.absorbed = r.absorbed;
-  const base = { genre: book.data.genre, styleKey: book.data.styleKey, characterIds: book.data.characterIds, map: EMPTY_MAP, finished: false, cover: null, bookId: book.id };
+  // The new chapter knows its star by the saved character's own name, so Bugley's questions name them.
+  const base = { genre: book.data.genre, styleKey: book.data.styleKey, characterIds: book.data.characterIds, map: { ...EMPTY_MAP, hero: book.castNames[book.data.characterIds[0] ?? ""] ?? "" }, finished: false, cover: null, bookId: book.id };
   const details = book.data.format === "comic" ? { ...base, pages: guidedComicPages(child.age_band), guidedBand: z.enum(["sprouts", "explorers", "builders"]).parse(child.age_band), followups: [] } satisfies ComicData : { ...base, pages: guidedPages(child.age_band), guidedBand: z.enum(["sprouts", "explorers", "builders"]).parse(child.age_band), followups: [] } satisfies StoryData;
   const cid = await s.saveCreation(context.userId, { child_id: child.id, kind: book.data.format, title: data.title, project: book.title, position: book.data.chapterIds.length + 1 });
   const a = await admin();

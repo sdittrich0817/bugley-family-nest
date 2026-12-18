@@ -83,6 +83,8 @@ export const updateWorkspace = createServerFn({ method: "POST" }).middleware([re
   assertWorkspaceIdle(project.details);
   const check = async (text: string) => { if (!text.trim()) return; const g = await s.guardChildText(context.supabase, context.userId, child, text, "story"); if (g.decision !== "allowed") throw new Error(g.reply ?? "Try a made-up idea."); };
   if (data.title) { await check(data.title); project.title = data.title; delete project.workspace.titlePending; }
+  // A3.4.2: a Create comic's idea changes only through editV3Idea (explicit save, idea version); never from here.
+  if (data.idea && data.idea !== project.workspace.originalIdea && project.kind === "comic" && project.workspace.v3) throw new Error("Open your comic and tap “Edit my idea” to change your idea.");
   if (data.idea && data.idea !== project.workspace.originalIdea) { await check(data.idea); project.workspace.originalIdea = data.idea; project.workspace.facts = undefined; project.workspace.outlineApproved = false; if (project.kind === "picture") { project.body = data.idea; if (!project.workspace.v3) invalidatePicture(project); } }
   const { supabaseAdmin: a } = await import("@/integrations/supabase/client.server");
   if (data.styleKey && data.styleKey !== project.styleKey) {
