@@ -291,3 +291,54 @@ describe("a Create comic's idea is not changed through the older save", () => {
     expect(row(COMIC).details.castSnapshot).toEqual(before["details"].castSnapshot); noSpend();
   });
 });
+
+describe("restoring earlier work keeps book and character locks", () => {
+  const VERSION = "88888888-8888-4888-8888-888888888888";
+  function version(id: string) {
+    const r = row(id);
+    const snapshot = { title: r.title, body: r.body, images: structuredClone(r.images), style_key: r.style_key, details: structuredClone(r.details) };
+    db["studio_project_history"] = [{ id: VERSION, creation_id: id, parent_id: PARENT, child_id: CHILD, created_at: "2026-12-18T08:00:00.000Z", snapshot }];
+    return snapshot;
+  }
+  it("restores the exact earlier comic and never removes its current book link or frozen copies", async () => {
+    const snap = version(COMIC);
+    const bookId = "99999999-9999-4999-8999-999999999999";
+    row(COMIC).details.bookId = bookId;
+    const frozen = structuredClone(row(COMIC).details.castSnapshot), lock = structuredClone(row(COMIC).details.modelLock);
+    row(COMIC).details.pages[0].panels[0].description = "Pip tried a different way.";
+    row(COMIC).details.pages[0].panels[0].image = art("later-panel");
+    row(COMIC).title = "A Later Name";
+    const restored = await call("workspace", "restoreWorkspace", { id: COMIC, versionId: VERSION, updatedAt: row(COMIC).updated_at, ...ENV });
+    expect(restored.title).toBe(snap.title); expect(restored.details.pages).toEqual(snap.details.pages);
+    expect(restored.details.storyMemory).toEqual(snap.details.storyMemory);
+    expect(restored.details.workspace.originalIdea).toBe(snap.details.workspace.originalIdea);
+    expect(restored.details.bookId).toBe(bookId); expect(restored.details.castSnapshot).toEqual(frozen); expect(restored.details.modelLock).toEqual(lock);
+    expect(restored.details.cover).toBe(snap.details.cover); noSpend();
+  });
+  it("restores story text, page headings, layouts and pictures for free", async () => {
+    const snap = version(STORY);
+    row(STORY).details.pages[0].text = "Later words";
+    row(STORY).details.pages[0].image = art("later-page");
+    row(STORY).details.pages[0].chapter = "Later heading";
+    const restored = await call("workspace", "restoreWorkspace", { id: STORY, versionId: VERSION, updatedAt: row(STORY).updated_at, ...ENV });
+    expect(restored.details.pages).toEqual(snap.details.pages); expect(restored.details.cover).toBe(snap.details.cover);
+    expect(restored.details.pages[0].text).toBe("Page 1: Pip wented  to the hill.\nIt was windy!"); noSpend();
+  });
+  it("refuses another creation's history, a stale version and foreign artwork without replacing anything", async () => {
+    const snap = version(COMIC), before = structuredClone(row(COMIC));
+    db["studio_project_history"]![0].creation_id = STORY;
+    await expect(call("workspace", "restoreWorkspace", { id: COMIC, versionId: VERSION, updatedAt: before.updated_at, ...ENV })).rejects.toThrow(/couldn’t open/);
+    db["studio_project_history"]![0].creation_id = COMIC;
+    await expect(call("workspace", "restoreWorkspace", { id: COMIC, versionId: VERSION, updatedAt: "old", ...ENV })).rejects.toThrow(/changed in another window/);
+    snap.details.pages[0].panels[0].image = `${OTHER}/${CHILD}/foreign.png`;
+    await expect(call("workspace", "restoreWorkspace", { id: COMIC, versionId: VERSION, updatedAt: before.updated_at, ...ENV })).rejects.toThrow(/drawings couldn’t be verified/);
+    expect(row(COMIC)).toEqual(before); noSpend();
+  });
+  it("will not restore during a current drawing, keeping the claimed work safe", async () => {
+    version(COMIC); row(COMIC).updated_at = new Date().toISOString();
+    row(COMIC).details.paintState = "painting"; row(COMIC).details.paintStartedAt = row(COMIC).updated_at;
+    const before = structuredClone(row(COMIC));
+    await expect(call("workspace", "restoreWorkspace", { id: COMIC, versionId: VERSION, updatedAt: before.updated_at, ...ENV })).rejects.toThrow(/still being painted/);
+    expect(row(COMIC)).toEqual(before); noSpend();
+  });
+});
