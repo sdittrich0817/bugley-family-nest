@@ -1644,6 +1644,12 @@ export function ComicJourney({
       ) : (
         <>
           <h1 className="break-words text-3xl">{project.title}</h1>
+          {!!project.details.bookId && !!project.workspace.recap && !project.details.finished && (
+            // A later chapter or issue: Bugley's saved "Last time…" reminder stays until the chapter is finished.
+            <p data-chapter-recap className="break-words rounded-2xl border-2 border-primary bg-card p-3 font-semibold">
+              {project.workspace.recap}
+            </p>
+          )}
           {project.kind === "story" && (
             <Button
               variant="secondary"
@@ -1888,7 +1894,7 @@ export function ComicJourney({
                               : `How shall we change panel ${at + 1}?`
                             : `Here’s panel ${at + 1}! Do you love it?`
                         : project.kind === "picture"
-                      ? `Where is ${heroNames} and what are they doing?`
+                      ? `Where ${heroVerb} ${heroNames} and what are they doing?`
                       : project.kind === "story"
                         ? at === 0
                           ? `How does ${heroNames}’s adventure begin?`
@@ -1897,7 +1903,7 @@ export function ComicJourney({
                             : "What happens next in your adventure?"
                         : ideaComic && at === 0
                           ? "What happens first?"
-                          : `What is ${heroNames} doing on panel ${at + 1}?`)
+                          : `What ${heroVerb} ${heroNames} doing on panel ${at + 1}?`)
                 }
                 hint={
                   busy

@@ -2,9 +2,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireKidOrParentAuth } from "./kid-device-auth";
 import { familyHasAccess } from "./billing.functions";
-import { GENRES, EMPTY_MAP, newStoryPage, guidedPages, type StoryData } from "./story";
+import { GENRES, EMPTY_MAP, guidedPages, type StoryData } from "./story";
 import { guidedComicPages, type ComicData } from "./comic";
-import { BOOK_FORMATS, EMPTY_BIBLE, authorStatusFor, bibleSchema, type BookData } from "./book";
+import { BOOK_FORMATS, EMPTY_BIBLE, authorStatusFor, bibleSchema, bookSchema, type BookData } from "./book";
 import { requireParentDevice } from './parent-device.functions';
 
 const env = z.enum(["sandbox", "live"]);
@@ -49,48 +49,119 @@ export const createBook = createServerFn({ method: "POST" }).middleware([require
   return loadBook(context.supabase, context.userId, child.id, id);
 });
 
-/** Turns a finished or in-progress one-shot into Chapter 1 of a new Book. */
+/** Turns a finished or in-progress one-shot into Chapter 1 of a new Book. The book and the creation's link to it are
+ * saved by one database operation (`studio_book_from_creation`): both happen or neither does. Asking again (a retry, a
+ * second tap, another window) returns the same book, so two books are never made for one creation. */
 export const bookFromOneShot = createServerFn({ method: "POST" }).middleware([requireKidOrParentAuth]).inputValidator((i: unknown) => z.object({ childId: z.string().uuid(), creationId: z.string().uuid(), environment: env }).parse(i)).handler(async ({ data, context }) => {
-  const { s, child } = await ctx(context.supabase, context.userId, data.childId, data.environment);
-  const { data: row } = await context.supabase.from("studio_creations").select("id,kind,title,details").eq("id", data.creationId).eq("parent_id", context.userId).eq("child_id", child.id).in("kind", ["story", "comic"]).is("deleted_at", null).maybeSingle();
-  if (!row) throw new Error("We couldn’t find that creation.");
-  const d = row.details as (StoryData | ComicData) & { bookId?: string };
-  if (d.bookId) throw new Error("This is already part of a book.");
-  const format = row.kind === "comic" ? "comic" : "story";
-  const details: BookData = { format, genre: d.genre, styleKey: d.styleKey, characterIds: d.characterIds, bible: { ...EMPTY_BIBLE, cast: d.characterIds.map((id) => ({ id, note: "" })) }, modelLock: d.modelLock, absorbed: [], chapterIds: [row.id], author: child.nickname, authorStatus: "approved", dedication: "", cover: d.cover };
-  const id = await s.saveCreation(context.userId, { child_id: child.id, kind: "book", title: row.title, project: row.title, position: 0 });
-  const a = await admin();
-  await a.from("studio_creations").update({ details: details as never, style_key: d.styleKey }).eq("id", id);
-  await a.from("studio_creations").update({ details: { ...d, bookId: id } as never, project: row.title, position: 1 }).eq("id", row.id);
+  const { child } = await ctx(context.supabase, context.userId, data.childId, data.environment);
   const { loadBook, absorbAndRecap, persistBook } = await import("./book.server");
-  const book = await loadBook(context.supabase, context.userId, child.id, id);
-  const r = await absorbAndRecap(book);
-  book.data.bible = r.bible; book.data.absorbed = r.absorbed;
-  await persistBook(context.userId, book);
-  return loadBook(context.supabase, context.userId, child.id, id);
+  const { assertWorkspaceIdle } = await import("./workspace");
+  const existing = async (bookId: string) => {
+    const book = await loadBook(context.supabase, context.userId, child.id, bookId);
+    if (!book.data.chapterIds.includes(data.creationId)) throw new Error("This is already part of a book.");
+    return book;
+  };
+  const a = await admin();
+  // A creation saved by something else meanwhile is read again, never overwritten.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const { data: row } = await context.supabase.from("studio_creations").select("id,kind,title,details,updated_at").eq("id", data.creationId).eq("parent_id", context.userId).eq("child_id", child.id).in("kind", ["story", "comic"]).is("deleted_at", null).maybeSingle();
+    if (!row) throw new Error("We couldn’t find that creation.");
+    const d = row.details as (StoryData | ComicData) & { bookId?: string };
+    if (d.bookId) return existing(d.bookId);
+    assertWorkspaceIdle(d);
+    const format = row.kind === "comic" ? "comic" : "story";
+    const details: BookData = { format, genre: d.genre, styleKey: d.styleKey, characterIds: d.characterIds, bible: { ...EMPTY_BIBLE, cast: d.characterIds.map((id) => ({ id, note: "" })) }, modelLock: d.modelLock, absorbed: [], chapterIds: [row.id], author: child.nickname, authorStatus: "approved", dedication: "", cover: d.cover };
+    if (!bookSchema.safeParse(details).success) throw new Error("This creation isn’t ready to become a book yet.");
+    const id = crypto.randomUUID();
+    const { data: out, error } = await a.rpc("studio_book_from_creation", { _parent: context.userId, _child: child.id, _creation: row.id, _seen: row.updated_at, _book: id, _details: JSON.parse(JSON.stringify(details)) });
+    if (error) { console.error("book conversion failed", error.message); throw new Error("We couldn’t make your book just now. Your creation is safe."); }
+    const r = (out ?? {}) as { status?: string; bookId?: string };
+    if (r.status === "existing" && r.bookId) return existing(r.bookId);
+    if (r.status === "busy") throw new Error("Your drawing is still being painted. Try again when it is saved.");
+    if (r.status === "created") {
+      // Reading the chapter into the book's memory is a helper step: if it can't finish now, the next chapter start does it.
+      try {
+        const book = await loadBook(context.supabase, context.userId, child.id, id);
+        const m = await absorbAndRecap(book);
+        book.data.bible = m.bible; book.data.absorbed = m.absorbed;
+        await persistBook(context.userId, book);
+      } catch (e) { console.error("book memory read skipped", e); }
+      return loadBook(context.supabase, context.userId, child.id, id);
+    }
+  }
+  throw new Error("Your creation changed in another window. Reopen it, then try again.");
 });
 
-export const startChapter = createServerFn({ method: "POST" }).middleware([requireKidOrParentAuth]).inputValidator((i: unknown) => z.object({ childId: z.string().uuid(), bookId: z.string().uuid(), title: z.string().trim().min(1).max(80), newCharacterIds: z.array(z.string().uuid()), environment: env }).parse(i)).handler(async ({ data, context }) => {
-  const { s, child, check } = await ctx(context.supabase, context.userId, data.childId, data.environment);
+/** Starts the next chapter or issue. Books whose characters are all approved in the book's look open it in Create with
+ * the earlier frozen character copies and story details; other books keep the older editor. The chapter and its place
+ * in the book are saved by one database operation (`studio_start_chapter`): both happen or neither does. `chapterId`
+ * is chosen by the device, so a retry or second tap returns the same chapter. */
+export const startChapter = createServerFn({ method: "POST" }).middleware([requireKidOrParentAuth]).inputValidator((i: unknown) => z.object({ childId: z.string().uuid(), bookId: z.string().uuid(), title: z.string().trim().min(1).max(80), newCharacterIds: z.array(z.string().uuid()).max(3), chapterId: z.string().uuid().optional(), count: z.number().int().min(1).max(12).optional(), environment: env }).parse(i)).handler(async ({ data, context }) => {
+  const { child, check } = await ctx(context.supabase, context.userId, data.childId, data.environment);
+  const { loadBook, absorbAndRecap } = await import("./book.server");
+  const ch = await import("./chapter");
+  let book = await loadBook(context.supabase, context.userId, child.id, data.bookId);
+  const kind = book.data.format;
+  const a = await admin();
+  const FALLBACK = "A brand-new book! How does your story begin? Your call!";
+  const answer = (id: string, details: any, recap?: string) => ({ chapterId: id, kind, recap: recap || details?.workspace?.recap || FALLBACK, create: details?.workspace?.v3 === true });
+  /** The chapter this request already made, only when it is this child's, of this book and listed in it. */
+  const made = async (id: string) => {
+    const { data: row } = await a.from("studio_creations").select("id,parent_id,child_id,kind,details,deleted_at").eq("id", id).maybeSingle();
+    if (!row) return null;
+    if (row.parent_id !== context.userId || row.child_id !== child.id || row.kind !== kind || row.deleted_at || (row.details as any)?.bookId !== book.id || !book.data.chapterIds.includes(row.id)) throw new Error("Choose your own book.");
+    return row;
+  };
+  // The same request again (a retry or a second tap): return the chapter it already made.
+  if (data.chapterId) { const row = await made(data.chapterId); if (row) return answer(row.id, row.details); }
+  // A lost reply followed by a fresh tap: the untouched chapter with this name at the end of the book is the one meant.
+  const last = book.chapters.at(-1);
+  if (last && last.title === data.title && last.id === book.data.chapterIds.at(-1)) {
+    const lastDetails = last.kind === "comic" ? last.comic.data : last.story.data;
+    if (ch.chapterUntouched(lastDetails)) return answer(last.id, lastDetails);
+  }
   await check(data.title, "chapter_title");
   await assertCast(context.supabase, context.userId, child.id, data.newCharacterIds);
-  const { loadBook, persistBook, absorbAndRecap } = await import("./book.server");
-  const book = await loadBook(context.supabase, context.userId, child.id, data.bookId);
-  const r = await absorbAndRecap(book);
-  const added = data.newCharacterIds.filter((id) => !book.data.characterIds.includes(id));
-  if(new Set([...book.data.characterIds,...added]).size>3)throw new Error('This book keeps up to three heroes.');
-  book.data.characterIds = [...book.data.characterIds, ...added];
-  book.data.bible = { ...r.bible, cast: [...r.bible.cast, ...added.map((id) => ({ id, note: "" }))] };
-  book.data.absorbed = r.absorbed;
-  // The new chapter knows its star by the saved character's own name, so Bugley's questions name them.
-  const base = { genre: book.data.genre, styleKey: book.data.styleKey, characterIds: book.data.characterIds, map: { ...EMPTY_MAP, hero: book.castNames[book.data.characterIds[0] ?? ""] ?? "" }, finished: false, cover: null, bookId: book.id };
-  const details = book.data.format === "comic" ? { ...base, pages: guidedComicPages(child.age_band), guidedBand: z.enum(["sprouts", "explorers", "builders"]).parse(child.age_band), followups: [] } satisfies ComicData : { ...base, pages: guidedPages(child.age_band), guidedBand: z.enum(["sprouts", "explorers", "builders"]).parse(child.age_band), followups: [] } satisfies StoryData;
-  const cid = await s.saveCreation(context.userId, { child_id: child.id, kind: book.data.format, title: data.title, project: book.title, position: book.data.chapterIds.length + 1 });
-  const a = await admin();
-  await a.from("studio_creations").update({ details: details as never, style_key: book.data.styleKey }).eq("id", cid);
-  book.data.chapterIds = [...book.data.chapterIds, cid];
-  await persistBook(context.userId, book);
-  return { chapterId: cid, kind: book.data.format, recap: r.recap || "A brand-new book! How does your story begin? Your call!" };
+  const cid = data.chapterId ?? crypto.randomUUID();
+  let memory: Awaited<ReturnType<typeof absorbAndRecap>> | null = null;
+  // A book saved by something else meanwhile is read again; the earlier chapters are never dropped or overwritten.
+  for (let attempt = 0; attempt < 4; attempt++) {
+    if (attempt) {
+      book = await loadBook(context.supabase, context.userId, child.id, data.bookId);
+      const row = await made(cid);
+      if (row) return answer(row.id, row.details);
+    }
+    const added = [...new Set(data.newCharacterIds)].filter((id) => !book.data.characterIds.includes(id));
+    const ids = [...book.data.characterIds, ...added];
+    if (new Set(ids).size > 3) throw new Error("This book keeps up to three heroes.");
+    const { data: castRows } = ids.length ? await context.supabase.from("studio_creations").select("id,title,style_key,details,updated_at").eq("parent_id", context.userId).eq("child_id", child.id).eq("kind", "character").is("deleted_at", null).in("id", ids) : { data: [] };
+    const rows = (castRows ?? []) as import("./chapter").CastRow[];
+    const inCreate = ch.createEligible(ids, rows, book.data.styleKey);
+    // Create keeps one look per book: a book already in Create never drops to the older editor because of a new character.
+    if (!inCreate && added.length && ch.createEligible(book.data.characterIds, rows, book.data.styleKey)) throw new Error("Characters in this book share one look. Choose a character drawn in the same look.");
+    const count = inCreate ? ch.chapterCount(kind, child.age_band, data.count) : 0;
+    // Bugley reads the earlier chapters once; a re-read book keeps its own saved memory.
+    memory ??= await absorbAndRecap(book);
+    const bible = attempt ? book.data.bible : memory.bible;
+    const recap = memory.recap || FALLBACK;
+    let details: any;
+    if (inCreate) {
+      const earlier = book.chapters.map((c) => ({ id: c.id, details: c.kind === "comic" ? c.comic.data : c.story.data }));
+      details = ch.createChapterDetails({ kind, count, ids, rows, book: { id: book.id, genre: book.data.genre, styleKey: book.data.styleKey }, earlier, recap });
+    } else {
+      // Older books (no characters, or characters made before character approval): the older editor, exactly as before.
+      const band = z.enum(["sprouts", "explorers", "builders"]).parse(child.age_band);
+      const base = { genre: book.data.genre, styleKey: book.data.styleKey, characterIds: ids, map: { ...EMPTY_MAP, hero: rows.find((x) => x.id === ids[0])?.title ?? book.castNames[ids[0] ?? ""] ?? "" }, finished: false, cover: null, bookId: book.id };
+      details = kind === "comic" ? { ...base, pages: guidedComicPages(child.age_band), guidedBand: band, followups: [] } satisfies ComicData : { ...base, pages: guidedPages(child.age_band), guidedBand: band, followups: [] } satisfies StoryData;
+    }
+    const nextBook: BookData = { ...book.data, characterIds: ids, bible: { ...bible, cast: [...bible.cast, ...added.filter((id) => !bible.cast.some((c) => c.id === id)).map((id) => ({ id, note: "" }))] }, absorbed: attempt ? book.data.absorbed : memory.absorbed, chapterIds: [...book.data.chapterIds, cid] };
+    const { data: out, error } = await a.rpc("studio_start_chapter", { _parent: context.userId, _child: child.id, _book: book.id, _seen: book.updatedAt, _chapter: cid, _title: data.title, _chapter_details: JSON.parse(JSON.stringify(details)), _book_details: JSON.parse(JSON.stringify(nextBook)) });
+    if (error) { console.error("chapter start failed", error.message); throw new Error("Your chapter couldn’t start. Your book is safe."); }
+    const status = (out as { status?: string } | null)?.status;
+    if (status === "created") return answer(cid, details, recap);
+    if (status === "existing") { const { data: row } = await a.from("studio_creations").select("details").eq("id", cid).eq("parent_id", context.userId).eq("child_id", child.id).maybeSingle(); return answer(cid, row?.details, recap); }
+  }
+  throw new Error("Your book changed in another window. Reopen it before saving again.");
 });
 
 export const editBook = createServerFn({ method: "POST" }).middleware([requireKidOrParentAuth]).inputValidator((i: unknown) => z.object({ childId: z.string().uuid(), id: z.string().uuid(), environment: env, action: z.enum(["bible", "author", "dedication", "cover", "absorb", "order"]), bible: bibleSchema.optional(), text: z.string().trim().max(300).optional(), chapterIds: z.array(z.string().uuid()).optional() }).parse(i)).handler(async ({ data, context }) => {

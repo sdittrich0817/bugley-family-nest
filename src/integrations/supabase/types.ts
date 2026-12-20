@@ -2591,6 +2591,30 @@ export type Database = {
       lock_studio_art: { Args: { _id: string; _snapshot: Json }; Returns: Json }
       session_is_published: { Args: { _session_id: string }; Returns: boolean }
       set_family_timezone: { Args: { _tz: string }; Returns: undefined }
+      studio_book_from_creation: {
+        Args: {
+          _book: string
+          _child: string
+          _creation: string
+          _details: Json
+          _parent: string
+          _seen: string
+        }
+        Returns: Json
+      }
+      studio_start_chapter: {
+        Args: {
+          _book: string
+          _book_details: Json
+          _chapter: string
+          _chapter_details: Json
+          _child: string
+          _parent: string
+          _seen: string
+          _title: string
+        }
+        Returns: Json
+      }
       tick_kid_time: {
         Args: { _child: string; _parent: string }
         Returns: boolean

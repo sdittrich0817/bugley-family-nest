@@ -120,6 +120,34 @@ export function liveMemory(memory: StoryMemory, panels: PanelText[], currentId?:
   return live.filter(i => !replaced.has(i.id)).sort((a, b) => a.panel - b.panel || a.order - b.order);
 }
 
+/** Details carried into a later issue of the same comic book: exact excerpts the child wrote in earlier issues. */
+export type PriorItem = { id: string; kind: MemoryKind; excerpt: string };
+export type PriorMemory = { v: 1; from: string[]; items: PriorItem[] };
+const MAX_PRIOR = 40;
+/** Tolerant read: anything malformed counts as nothing carried over. */
+export function readPrior(raw: unknown): PriorMemory {
+  const r = raw as Partial<PriorMemory> | null | undefined;
+  if (!r || r.v !== 1 || !Array.isArray(r.items)) return { v: 1, from: [], items: [] };
+  const items = r.items.filter((i): i is PriorItem => !!i && typeof i.id === "string" && (MEMORY_KINDS as readonly string[]).includes(i.kind) && typeof i.excerpt === "string" && i.excerpt.length >= MIN_EXCERPT && i.excerpt.length <= MAX_EXCERPT);
+  return { v: 1, from: Array.isArray(r.from) ? r.from.filter((x): x is string => typeof x === "string") : [], items: items.slice(-MAX_PRIOR) };
+}
+/** What the next issue remembers from an earlier one: what that issue itself carried, then what its own drawn, still-current
+ *  panels established (replaced states already removed). Only the child's exact words; nothing is summarised or invented. */
+export function carryMemory(previous: { id: string; details: { storyMemory?: unknown; priorMemory?: unknown; pages?: { panels?: PanelText[] }[] } | null | undefined }): PriorMemory | undefined {
+  const d = previous.details ?? {};
+  const before = readPrior(d.priorMemory);
+  const panels = (d.pages ?? []).flatMap((p) => p.panels ?? []);
+  const own = liveMemory(readMemory(d.storyMemory), panels).map((i) => ({ id: `${previous.id}:${i.id}`, kind: i.kind, excerpt: i.excerpt }));
+  const items: PriorItem[] = [];
+  for (const i of [...before.items, ...own]) if (!items.some((k) => k.kind === i.kind && collapse(k.excerpt).toLowerCase() === collapse(i.excerpt).toLowerCase())) items.push(i);
+  if (!items.length) return undefined;
+  return { v: 1, from: [...new Set([...before.from, previous.id])].slice(-20), items: items.slice(-MAX_PRIOR) };
+}
+/** Carried details as prompt items. They come before this issue's own panels (panel 0 = an earlier issue). */
+export function priorItems(raw: unknown): LiveItem[] {
+  return readPrior(raw).items.map((i, n) => ({ id: i.id, kind: i.kind, excerpt: i.excerpt, panelId: `prior:${n}`, stamp: "", order: n, supersedes: [], panel: 0 }));
+}
+
 const LABEL: Record<MemoryKind, string> = { place: "Place", object: "Important object", character: "Story friend", event: "Happened" };
 const STOP = new Set("the and with his her their they them then that this there from into onto over under for are was were has have had its it's a an of to in on at by up down out off all too very big small little some just like when where who what then also back again".split(" "));
 /** Content words used to tell which remembered details the current panel is about (names count even when short). */
@@ -150,7 +178,7 @@ export function memoryPrompt(items: LiveItem[], budget = MEMORY_PROMPT_LIMIT, fo
   // Details established alongside a place or friend the current panel mentions (the garden's fountain) come next.
   const nearby = new Set(list.filter(i => !direct.has(i.id) && i.kind !== "event" && list.some(o => direct.has(o.id) && o.panelId === i.panelId && (o.kind === "place" || o.kind === "character"))).map(i => i.id));
   const rank = (i: LiveItem) => (direct.has(i.id) ? 0 : nearby.has(i.id) ? 1 : 2 + ["character", "object", "place", "event"].indexOf(i.kind));
-  const text = () => `${head} ${list.map(i => `${LABEL[i.kind]} (panel ${i.panel}): "${i.excerpt}".`).join(" ")} ${tail}`;
+  const text = () => `${head} ${list.map(i => `${LABEL[i.kind]} (${i.panel > 0 ? `panel ${i.panel}` : "an earlier issue"}): "${i.excerpt}".`).join(" ")} ${tail}`;
   while (list.length && text().length > budget) {
     const worst = Math.max(...list.map(rank));
     list.splice(list.findIndex(i => rank(i) === worst), 1);
