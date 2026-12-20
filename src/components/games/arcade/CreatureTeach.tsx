@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, RotateCcw, Star, Volume2 } from 'lucide-react';
+import { ArrowRight, Check, RotateCcw, Volume2, X } from 'lucide-react';
+import { GameFinish } from './kit';
+import { Piece } from './pieces';
 import { Button } from '@/components/ui/button';
 import { Bugley } from '@/components/brand/Bugley';
 import { SCENES, TEACH_ROUND_MS, bestLesson, deal, mark, packStars, rightCount, teachRules, whyLine, type Example, type Item, type Marked, type Scene } from '@/lib/pack-teach';
@@ -17,9 +19,8 @@ function speak(text: string) {
   u.rate = 0.95; u.pitch = 1.2; window.speechSynthesis.speak(u);
 }
 
-function Steps({ at }: { at: number }) {
-  return <ol className="flex flex-wrap justify-center gap-2 text-xs font-bold">{['Pick a day', 'Show Bugley', 'Bugley tries', 'Teach again'].map((t, i) => <li key={t} className={cn('rounded-full border-2 px-3 py-1', i === at ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-muted-foreground')}>{i + 1} {t}</li>)}</ol>;
-}
+const SCENE_ART: Record<string, { icon: string; bag: string }> = { lunch: { icon: 'lunch box', bag: 'lunch box' }, baseball: { icon: 'baseball', bag: 'backpack' }, beach: { icon: 'beach ball', bag: 'bag' }, bedtime: { icon: 'moon', bag: 'bed' } };
+const plainText = (t: string) => t.replace(/\s?\p{Extended_Pictographic}\uFE0F?/gu, '');
 
 /**
  * Teach Bugley your choices for an everyday job, then test what he learned. Bugley guesses in secret,
@@ -96,77 +97,80 @@ export function TeachLab({ stage, band, onExit, onWin, random }: { stage: Stage;
     : timedOut ? 'Time for a clubhouse break! I only know the things you showed me.'
     : `I got ${finalRight} of ${answers.length} right, just from your examples!`;
 
-  return <div className="teach-adventure space-y-4">
+  const art = SCENE_ART[scene.id] ?? { icon: 'lunch box', bag: 'backpack' };
+  const shownSay = plainText(say);
+  const learnt = [...examples, ...lessons];
+  const because = phase === 'test' && shown?.because ? shown.because.item.name : undefined;
+  const tap = (yes: boolean) => (phase === 'teach' ? show(yes) : answer(yes));
+  /** A sorting bin is both the answer button and Bugley's memory: everything the child showed him sits inside it. */
+  const Bin = ({ yes }: { yes: boolean }) => { const inside = learnt.filter((e) => e.yes === yes); return <button type="button" disabled={!card || (phase === 'test' && !!shown)} onClick={() => tap(yes)} aria-label={`${word(yes)} ${inside.length ? `Bugley was shown ${inside.length} here.` : ''}`.trim()}
+    className={cn('game-tile teach-bin flex min-h-28 flex-col items-center gap-1 p-2 disabled:opacity-100', yes ? 'teach-bin-yes' : 'teach-bin-no')}>
+    <span className="flex items-center gap-2 font-display text-xl"><span className="text-3xl" aria-hidden>{yes ? scene.yesEmoji : scene.noEmoji}</span>{word(yes)}</span>
+    <span className="flex min-h-10 flex-wrap justify-center gap-1" aria-hidden>{inside.map((e, k) => <span key={e.item.name} className={cn('teach-chip', k === inside.length - 1 && phase === 'teach' && 'game-drop', because === e.item.name && 'teach-chip-why game-glow')}><Piece name={e.item.name} fallback={e.item.emoji} size={34} /></span>)}</span>
+    <span className="text-xs font-bold opacity-70">{inside.length ? 'Bugley remembers these' : phase === 'teach' ? 'Tap to put it here' : 'Nothing shown yet'}</span>
+  </button>; };
+
+  if (phase === 'done') { const stars = packStars(finalRight, answers.length || 1); return <div className="teach-adventure">
+    <GameFinish art={clubhouse} stage={stage} mood={timedOut ? 'happy' : 'celebrating'} title={timedOut ? 'Clubhouse break!' : 'All packed!'} stars={timedOut ? undefined : stars} testId="teach-done"
+      stats={timedOut ? [] : lessons.length > 0 ? [`First try ${firstRight} of ${answers.length}`, `After your lesson ${finalRight} of ${answers.length}`] : [`Bugley got ${finalRight} of ${answers.length}`]}
+      note={{ title: timedOut ? 'Time for a clubhouse break!' : 'Bugley only knows what you showed him.', body: timedOut ? 'I only know the things you showed me.' : 'He copies things that look alike: the same kind, or the same color.' }}
+      kind="Here he is a tiny pretend learner with two simple rules. Real AI learns from millions of examples, but it also only knows what it was shown."
+      actions={[{ label: 'Play again', icon: <RotateCcw />, onClick: () => pick(scene), primary: true }, { label: 'Pick another day', onClick: () => setPhase('pick') }, ...(onExit ? [{ label: 'All games', onClick: onExit }] : [])]}>
+      {packed.length > 0 && <div className="flex flex-wrap items-center justify-center gap-1" aria-label={`Packed: ${packed.map((e) => e.item.name).join(', ')}`}><Piece name={art.bag} size={56} />{packed.map((e) => <Piece key={e.item.name} name={e.item.name} fallback={e.item.emoji} size={40} className="game-pop" />)}</div>}
+    </GameFinish>
+  </div>; }
+
+  return <div className="teach-adventure space-y-3">
     {phase === 'pick' && <div className="adventure-panorama"><img src={clubhouse} width={1536} height={1024} alt="An explorer clubhouse ready for lunch, sports and beach adventures" /><div className="adventure-panorama-title"><h2 className="text-3xl">Teach Bugley</h2></div></div>}
-    <Steps at={phase === 'pick' ? 0 : phase === 'teach' ? 1 : phase === 'test' ? 2 : 3} />
+    {phase !== 'pick' && <div className="game-hud">
+      <span className="game-chip"><Piece name={art.icon} size={22} />{scene.title}</span>
+      <span className="game-chip">{phase === 'teach' ? `Show me ${Math.min(examples.length + 1, rules.teach)} of ${rules.teach}` : phase === 'test' ? `Bugley's try ${n + 1} of ${deck.test.length} · ⭐ ${first.filter((m) => m.right).length}` : phase === 'fix' ? `Teach again ${lessons.length} of ${allowed}` : 'Bugley tries again'}</span>
+    </div>}
     <div className="flex flex-wrap items-center gap-3">
-      <div className={cn('shrink-0', phase === 'done' ? 'animate-bounce' : 'arcade-bob')}><Bugley stage={stage} expression={mood} glow size={96} /></div>
-      <p key={say} aria-live="polite" className="step-enter order-last min-w-0 basis-full rounded-3xl sm:order-none sm:flex-1 sm:basis-0 rounded-tl-none border-2 border-border bg-card p-3 font-display text-lg leading-snug">{say}</p>
+      <div className={cn('shrink-0', 'arcade-bob')}><Bugley stage={stage} expression={mood} glow size={88} /></div>
+      <p key={say} aria-live="polite" className="step-enter order-last min-w-0 basis-full rounded-2xl rounded-tl-none border-2 border-border bg-card p-3 font-display text-lg leading-snug sm:order-none sm:flex-1 sm:basis-0">{shownSay}</p>
       <Button size="icon" variant="outline" className="ml-auto sm:ml-0" aria-label="Hear Bugley" onClick={() => speak(say)}><Volume2 /></Button>
     </div>
 
-    {phase === 'pick' && <><p className="text-center text-sm font-bold">Show Bugley what you like. Then test him. Can you teach him to copy you?</p><div className="grid grid-cols-2 gap-3">{SCENES.map((s) => <Button key={s.id} variant="outline" onClick={() => pick(s)} className="teach-day h-auto flex-col whitespace-normal border-2 p-5 text-center transition hover:-translate-y-1 hover:border-primary active:scale-95">
-      <span className="block text-6xl">{s.emoji}</span><span className="mt-2 block font-display text-xl">{s.title}</span>
-    </Button>)}</div></>}
+    {phase === 'pick' && <><p className="text-center font-bold">Show Bugley what you like. Then test him!</p><div className="grid grid-cols-2 gap-3">{SCENES.map((s) => <button type="button" key={s.id} onClick={() => pick(s)} className="game-tile teach-day flex flex-col items-center gap-1 p-4 text-center">
+      <Piece name={SCENE_ART[s.id]?.icon ?? 'lunch box'} fallback={s.emoji} size={72} /><span className="font-display text-xl">{s.title}</span>
+    </button>)}</div></>}
 
-    {(phase === 'teach' || phase === 'test') && <div className="flex flex-wrap items-center justify-between gap-x-3 rounded-2xl bg-card px-3 py-2 text-sm font-bold">
-      <span>{scene.emoji} {scene.title}</span>
-      <span>{phase === 'teach' ? `Show me ${Math.min(examples.length + 1, rules.teach)} of ${rules.teach}` : `Bugley's try ${n + 1} of ${deck.test.length} · ⭐ ${first.filter((m) => m.right).length}`}</span>
+    {phase === 'teach' && rules.choose && !chosen && <div className="grid grid-cols-3 gap-2 sm:grid-cols-5" aria-label="Things you can show Bugley">{shelf.map((x) => { const used = examples.find((e) => e.item === x); return <button type="button" key={x.name} disabled={!!used} aria-label={used ? `${x.name}, shown` : `Show Bugley the ${x.name}`} onClick={() => setChosen(x)} className={cn('game-tile flex min-h-20 flex-col items-center gap-0.5 px-1 py-2', used && 'game-tile-out')}><Piece name={x.name} fallback={x.emoji} size={44} /><span className="text-xs font-bold capitalize">{x.name}</span></button>; })}</div>}
+
+    {(phase === 'teach' || phase === 'test') && <div className="teach-bench"><img src={clubhouse} width={1536} height={1024} alt="" className="adventure-world" />
+      <div className="relative grid grid-cols-2 items-stretch gap-2 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:gap-4">
+        <Bin yes />
+        <div className="order-first col-span-2 flex min-h-40 items-center justify-center md:order-none md:col-span-1">{card ? <div key={`${phase}-${n}-${card.name}`} className={cn('teach-item game-tile relative flex flex-col items-center px-8 py-3', shown ? (shown.right ? 'game-pop teach-right' : 'game-shake teach-wrong') : 'game-drop')}>
+          <Piece name={card.name} fallback={card.emoji} size={112} />
+          <span className="font-display text-2xl capitalize">{card.name}</span>
+          {phase === 'test' && <span key={shown ? 'open' : 'shut'} className={cn('teach-secret absolute -right-5 -top-4 flex items-center gap-1 rounded-xl border-2 px-3 py-1 font-display text-lg', shown && 'game-flip', shown ? (shown.right ? 'teach-secret-right' : 'teach-secret-wrong') : '')} aria-label={shown ? `Bugley guessed ${word(shown.guess)}` : 'Bugley’s guess is hidden'}>{shown ? <><span aria-hidden>{shown.guess ? scene.yesEmoji : scene.noEmoji}</span>{shown.right ? <Check className="size-5" aria-hidden /> : <X className="size-5" aria-hidden />}</> : <><span aria-hidden>🤫</span>?</>}</span>}
+        </div> : <p className="rounded-xl bg-card px-4 py-3 text-center font-bold">Pick something to show Bugley.</p>}</div>
+        <Bin yes={false} />
+      </div>
     </div>}
-
-    {phase === 'teach' && rules.choose && !chosen && <div className="grid grid-cols-3 gap-2 sm:grid-cols-5" aria-label="Things you can show Bugley">{shelf.map((x) => { const used = examples.find((e) => e.item === x); return <Button key={x.name} variant="outline" disabled={!!used} aria-label={used ? `${x.name}, shown` : `Show Bugley the ${x.name}`} onClick={() => setChosen(x)} className={cn('h-auto min-h-20 flex-col gap-1 whitespace-normal rounded-lg px-1 py-2', used && 'opacity-50')}><span className="text-3xl">{x.emoji}</span><span className="text-xs capitalize">{x.name}</span>{used && <span className="text-xs">{used.yes ? scene.yesEmoji : scene.noEmoji}</span>}</Button>; })}</div>}
-
-    {card && <>
-      <div className="teach-bench"><img src={clubhouse} width={1536} height={1024} alt="" className="adventure-world" />
-      <div key={`${phase}-${n}-${card.name}`} className={cn('teach-item relative mx-auto flex w-fit flex-col items-center rounded-lg bg-card px-10 py-5 step-enter', shown?.right === true && 'ring-4 ring-primary', shown?.right === false && 'ring-4 ring-destructive')}>
-        <span className="text-8xl leading-none">{card.emoji}</span>
-        <span className="mt-2 font-display text-2xl capitalize">{card.name}</span>
-        {phase === 'test' && <span className="absolute -top-3 -right-4 rounded-full border-2 border-border bg-card px-3 py-1 font-display text-lg shadow-soft" aria-label={shown ? `Bugley guessed ${word(shown.guess)}` : 'Bugley’s guess is hidden'}>{shown ? `${shown.guess ? scene.yesEmoji : scene.noEmoji} ${shown.right ? '✓' : '✗'}` : '🤫 ?'}</span>}
-      </div>
-      </div>
-      {phase === 'test' && !shown && <p className="text-center text-sm font-bold">Tell Bugley the real answer. Then see his guess!</p>}
-      {(phase === 'teach' || !shown) && <div className="grid grid-cols-2 gap-3">
-        <Button size="lg" className="h-20 whitespace-normal text-xl" onClick={() => phase === 'teach' ? show(true) : answer(true)}><span className="text-3xl">{scene.yesEmoji}</span>{scene.yes}</Button>
-        <Button size="lg" variant="outline" className="h-20 whitespace-normal text-xl" onClick={() => phase === 'teach' ? show(false) : answer(false)}><span className="text-3xl">{scene.noEmoji}</span>{scene.no}</Button>
-      </div>}
-      {phase === 'teach' && rules.choose && <Button variant="ghost" onClick={() => setChosen(null)}>Pick a different thing</Button>}
-      {phase === 'test' && shown && <Button size="lg" className="h-16 w-full text-xl" onClick={next}>Next <ArrowRight /></Button>}
-    </>}
+    {phase === 'test' && !shown && <p className="text-center text-sm font-bold">Tell Bugley the real answer. Then see his guess!</p>}
+    {phase === 'teach' && rules.choose && chosen && <Button variant="ghost" onClick={() => setChosen(null)}>Pick a different thing</Button>}
+    {phase === 'test' && shown && <Button size="lg" className="h-16 w-full text-xl" onClick={next}>Next <ArrowRight /></Button>}
 
     {phase === 'fix' && <div className="space-y-3">
       <p className="text-center text-sm font-bold">Bugley’s mistakes ({lessons.length} of {allowed} picked)</p>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{missed.map((m) => { const picked = lessons.some((l) => l.item === m.item); return <Button key={m.item.name} variant="outline" disabled={picked} aria-label={`Teach Bugley the ${m.item.name}`} onClick={() => teachAgain(m)} className={cn('h-auto min-h-24 flex-col gap-1 whitespace-normal rounded-lg border-2 px-2 py-3', picked && 'border-primary')}>
-        <span className="text-4xl">{m.item.emoji}</span><span className="capitalize">{m.item.name}</span><span className="text-xs text-muted-foreground">You: {word(m.yes)} · Bugley: {word(m.guess)}</span>
-      </Button>; })}</div>
-      <p className="text-center text-xs text-muted-foreground">Tip: one good example can fix more than one mistake.</p>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{missed.map((m) => { const picked = lessons.some((l) => l.item === m.item); return <button type="button" key={m.item.name} disabled={picked} aria-label={`Teach Bugley the ${m.item.name}`} onClick={() => teachAgain(m)} className={cn('game-tile flex min-h-28 flex-col items-center gap-1 px-2 py-3 disabled:opacity-100', picked && 'game-tile-on')}>
+        <Piece name={m.item.name} fallback={m.item.emoji} size={56} /><span className="font-bold capitalize">{m.item.name}</span>
+        <span className="flex items-center gap-2 text-xs font-bold"><span>You {m.yes ? scene.yesEmoji : scene.noEmoji}</span><span className="teach-miss">Bugley {m.guess ? scene.yesEmoji : scene.noEmoji}</span></span>
+        {picked && <span className="game-pop absolute -right-2 -top-2 grid size-7 place-items-center rounded-full bg-primary text-primary-foreground"><Check className="size-4" aria-hidden /></span>}
+      </button>; })}</div>
+      <p className="text-center text-sm">Tip: one good example can fix more than one mistake.</p>
     </div>}
 
-    {phase === 'retest' && <div className="space-y-3 rounded-lg bg-card p-4 text-center step-enter">
+    {phase === 'retest' && <div className="space-y-3 rounded-xl bg-card p-4 text-center step-enter">
       <p className="font-display text-2xl">First try {firstRight} of {answers.length} <ArrowRight className="inline size-6" /> Now {finalRight} of {answers.length}</p>
-      <ul className="flex flex-wrap justify-center gap-2">{missed.map((m) => { const ok = after.find((x) => x.item === m.item)?.right; return <li key={m.item.name} className={cn('rounded-lg border-2 px-3 py-2 text-sm font-bold', ok ? 'border-primary' : 'border-border')}><span className="text-2xl">{m.item.emoji}</span> {ok ? '✅ fixed' : '❌ still wrong'}</li>; })}</ul>
+      <ul className="flex flex-wrap justify-center gap-2" aria-label="Bugley’s quiz again">{after.map((m, k) => { const was = first[k]?.right ?? false; return <li key={m.item.name} className={cn('teach-again flex flex-col items-center rounded-xl border-2 px-2 py-1', m.right ? (was ? 'border-border' : 'teach-fixed game-pop') : 'teach-still')} aria-label={`${m.item.name}: ${m.right ? (was ? 'right both times' : 'fixed') : 'still wrong'}`}>
+        <Piece name={m.item.name} fallback={m.item.emoji} size={44} /><span className="flex items-center gap-1 text-xs font-bold">{m.right ? <Check className="size-4" aria-hidden /> : <X className="size-4" aria-hidden />}{m.right ? (was ? 'right' : 'fixed') : 'still wrong'}</span></li>; })}</ul>
       {bonus.length > 0 && <p className="font-bold">Your example also fixed the {bonus.map((m) => m.item.name).join(' and ')}! Bugley used what he learned on something new.</p>}
       {couldBeBetter && <p className="text-sm">A different example could have fixed even more. Play again and hunt for it!</p>}
       {finalRight < answers.length && !couldBeBetter && <p className="text-sm">Bugley still misses some. He only knows what you show him.</p>}
       <Button size="lg" className="h-16 w-full text-xl" onClick={() => finish(finalRight)}>See my stars <ArrowRight /></Button>
-    </div>}
-
-    {(phase === 'teach' || phase === 'test') && packed.length > 0 && <div className="rounded-2xl border-2 border-dashed border-border p-2 text-center" aria-label={`Bugley's ${scene.bag}`}>
-      <span className="mr-2 text-2xl">{scene.bag}</span>{packed.map((e, i) => <span key={i} className="text-2xl">{e.item.emoji}</span>)}
-    </div>}
-
-    {phase === 'done' && <div className="lab-win space-y-3 rounded-3xl bg-card p-5 text-center step-enter">
-      <p className="text-5xl">{scene.bag}{timedOut ? '🌙' : '🎉'}</p>
-      {timedOut ? <p className="font-display text-2xl">Clubhouse break!</p> : <>
-        <p className="font-display text-2xl">All packed! {packed.map((e) => e.item.emoji).join('')}</p>
-        <div className="flex justify-center gap-1" aria-label={`${packStars(finalRight, answers.length || 1)} of 3 stars`}>{[1, 2, 3].map((k) => <Star key={k} className={cn('size-9', k <= packStars(finalRight, answers.length || 1) ? 'fill-primary text-primary' : 'text-muted')} />)}</div>
-        {lessons.length > 0 && <p className="font-bold">First try {firstRight} of {answers.length}. After your extra lesson: {finalRight} of {answers.length}.</p>}
-      </>}
-      <p className="rounded-xl bg-accent p-3 text-sm"><strong>💡 AI secret:</strong> Bugley only knows what you showed him. He copies things that look alike, like the same kind or the same color. Here he is a tiny pretend learner with two simple rules. Real AI learns from millions of examples, but it also only knows what it was shown.</p>
-      <div className="flex flex-wrap justify-center gap-2">
-        <Button size="lg" onClick={() => pick(scene)}><RotateCcw />Play again</Button>
-        <Button size="lg" variant="outline" onClick={() => setPhase('pick')}>Pick another day</Button>
-        {onExit && <Button size="lg" variant="outline" onClick={onExit}>All games</Button>}
-      </div>
     </div>}
   </div>;
 }

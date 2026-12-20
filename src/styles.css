@@ -908,3 +908,94 @@
 @media (prefers-reduced-motion: reduce) { .story-compare-card { animation: none; } }
 .story-paper { overflow: hidden; overflow-wrap: anywhere; }
 .story-word { max-width: 100%; }
+
+/* ---------- Arcade quality pass: drawn game pieces, world panels, tactile tiles and shared finish ---------- */
+:root {
+  --piece-ink: oklch(0.27 0.05 265); --piece-white: oklch(0.99 0.005 95); --piece-cream: oklch(0.95 0.04 90);
+  --piece-red: oklch(0.66 0.19 25); --piece-orange: oklch(0.76 0.16 60); --piece-yellow: oklch(0.88 0.15 92);
+  --piece-green: oklch(0.76 0.16 140); --piece-forest: oklch(0.56 0.13 150); --piece-aqua: oklch(0.82 0.1 195);
+  --piece-blue: oklch(0.7 0.13 240); --piece-navy: oklch(0.42 0.1 255); --piece-purple: oklch(0.6 0.16 305);
+  --piece-pink: oklch(0.82 0.11 0); --piece-brown: oklch(0.6 0.09 55); --piece-bark: oklch(0.45 0.07 50);
+  --piece-tan: oklch(0.84 0.08 75); --piece-stone: oklch(0.8 0.025 250); --piece-slate: oklch(0.5 0.04 260);
+  --game-good: oklch(0.62 0.15 150); --game-miss: oklch(0.62 0.19 25);
+}
+.piece { filter: drop-shadow(0 2px 0 oklch(0.22 0.04 240 / .18)); overflow: visible; }
+/* Each world tints its own page so the nine games do not share one blank sheet. */
+.game-adventure { --world-a: oklch(0.95 0.03 190); --world-b: oklch(0.98 0.012 95); --world-accent: var(--adventure-teal); }
+.game-memory_meadow { --world-a: oklch(0.93 0.07 135); --world-b: oklch(0.97 0.04 100); --world-accent: oklch(0.5 0.12 150); }
+.game-ocean_quest { --world-a: oklch(0.9 0.06 220); --world-b: oklch(0.96 0.03 200); --world-accent: oklch(0.48 0.11 235); }
+.game-dragon_catch { --world-a: oklch(0.92 0.05 250); --world-b: oklch(0.97 0.035 80); --world-accent: oklch(0.5 0.12 165); }
+.game-creature_lab_v2 { --world-a: oklch(0.92 0.06 70); --world-b: oklch(0.97 0.03 90); --world-accent: oklch(0.52 0.11 45); }
+.game-cosmic_maze { --world-a: oklch(0.9 0.06 295); --world-b: oklch(0.95 0.04 250); --world-accent: oklch(0.47 0.15 295); }
+.game-mystery_manor { --world-a: oklch(0.9 0.045 280); --world-b: oklch(0.96 0.035 70); --world-accent: oklch(0.45 0.1 285); }
+.game-bugley_guesses { --world-a: oklch(0.93 0.055 160); --world-b: oklch(0.97 0.035 85); --world-accent: oklch(0.5 0.1 170); }
+.game-doodle_duel { --world-a: oklch(0.93 0.05 330); --world-b: oklch(0.97 0.035 90); --world-accent: oklch(0.52 0.15 340); }
+.game-story_blanks { --world-a: oklch(0.94 0.055 85); --world-b: oklch(0.97 0.03 20); --world-accent: oklch(0.55 0.14 35); }
+.game-adventure { padding: 14px; border-radius: 14px; color: var(--adventure-ink); background: radial-gradient(120% 70% at 50% 0%, var(--world-a), transparent 70%), linear-gradient(180deg, var(--world-b), var(--world-b)); box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--world-accent) 22%, transparent); }
+.game-adventure .text-muted-foreground { color: oklch(0.42 0.04 225); }
+.game-adventure .game-heading { border-bottom-color: color-mix(in oklab, var(--world-accent) 35%, transparent); }
+@media (max-width: 480px) { .game-adventure { padding: 8px; border-radius: 10px; } }
+/* A tile the child can press: it sits up, and goes down under the finger. */
+.game-tile { position: relative; border: 2px solid var(--adventure-line); border-bottom-width: 5px; border-radius: 12px; background: var(--adventure-paper); color: var(--adventure-ink); transition: transform .12s ease, border-color .12s ease, box-shadow .12s ease; box-shadow: 0 3px 0 oklch(0.22 0.04 200 / .08); }
+button.game-tile:not(:disabled):hover { border-color: var(--world-accent); transform: translateY(-2px); }
+button.game-tile:not(:disabled):active { transform: translateY(2px); border-bottom-width: 2px; margin-bottom: 3px; }
+.game-tile-on { border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 45%, transparent); }
+.game-tile-out { opacity: .32; filter: grayscale(1); border-style: dashed; box-shadow: none; }
+/* Feedback motions shared by every world. */
+@keyframes game-pop { 0% { transform: scale(.6); opacity: 0; } 60% { transform: scale(1.12); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes game-shake { 0%,100% { transform: translateX(0); } 20% { transform: translateX(-7px) rotate(-2deg); } 40% { transform: translateX(7px) rotate(2deg); } 60% { transform: translateX(-5px); } 80% { transform: translateX(5px); } }
+@keyframes game-drop { 0% { transform: translateY(-34px) scale(.8); opacity: 0; } 70% { transform: translateY(4px) scale(1.04); opacity: 1; } 100% { transform: none; } }
+@keyframes game-flip { 0% { transform: rotateY(90deg); } 100% { transform: rotateY(0); } }
+@keyframes game-glow { 0%,100% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--primary) 70%, transparent); } 50% { box-shadow: 0 0 0 9px color-mix(in oklab, var(--primary) 0%, transparent); } }
+@keyframes game-rays { to { transform: rotate(360deg); } }
+.game-pop { animation: game-pop .45s cubic-bezier(.2,.9,.3,1.3) both; }
+.game-shake { animation: game-shake .45s ease-in-out both; }
+.game-drop { animation: game-drop .4s cubic-bezier(.2,.9,.3,1.2) both; }
+.game-flip { animation: game-flip .28s ease-out both; backface-visibility: hidden; }
+.game-glow { animation: game-glow 1.4s ease-in-out infinite; }
+.game-star { animation: game-pop .5s cubic-bezier(.2,.9,.3,1.4) both; }
+.game-star:nth-child(2) { animation-delay: .18s; } .game-star:nth-child(3) { animation-delay: .36s; }
+/* Shared finish: the world behind, the result in front. */
+.game-finish { position: relative; overflow: hidden; border-radius: 14px; background: var(--adventure-paper); color: var(--adventure-ink); box-shadow: var(--adventure-shadow); }
+.game-finish-top { position: relative; display: grid; justify-items: center; gap: 6px; padding: 22px 16px 18px; text-align: center; color: var(--adventure-paper); isolation: isolate; }
+.game-finish-top > img.game-finish-art { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; }
+.game-finish-top::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, oklch(0.2 0.05 240 / .5), oklch(0.2 0.05 240 / .82)); }
+.game-finish-top:not(:has(img.game-finish-art))::before { background: linear-gradient(160deg, var(--world-accent), oklch(0.24 0.05 250)); }
+.game-finish-top h2 { color: inherit; text-shadow: 0 2px 10px oklch(0.15 0.04 240 / .6); }
+.game-finish-rays { position: absolute; left: 50%; top: 58px; z-index: -1; width: 300px; height: 300px; margin: -150px 0 0 -150px; border-radius: 50%; background: repeating-conic-gradient(from 0deg, oklch(0.95 0.12 95 / .22) 0 12deg, transparent 12deg 30deg); animation: game-rays 28s linear infinite; }
+.game-finish-stat { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 4px 12px; font-weight: 800; font-size: .95rem; background: oklch(1 0 0 / .16); border: 1.5px solid oklch(1 0 0 / .4); }
+.game-finish-body { display: grid; gap: 14px; padding: 16px; }
+.game-note { border-radius: 12px; padding: 12px 14px; background: var(--adventure-soft); border-left: 5px solid var(--world-accent); text-align: left; }
+.game-kind { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 10px; font-size: .72rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; border: 1.5px solid currentColor; }
+.game-hud { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
+.game-chip { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 3px 11px; font-weight: 800; font-size: .92rem; background: var(--adventure-paper); color: var(--adventure-ink); border: 2px solid color-mix(in oklab, var(--world-accent) 40%, transparent); }
+.game-clock { --left: 1; display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: conic-gradient(var(--world-accent) calc(var(--left) * 360deg), color-mix(in oklab, var(--world-accent) 18%, white) 0); }
+.game-clock::after { content: ''; width: 18px; height: 18px; border-radius: 50%; background: var(--adventure-paper); }
+@media (prefers-reduced-motion: reduce) { .game-pop, .game-shake, .game-drop, .game-flip, .game-glow, .game-star, .game-finish-rays { animation: none; } .game-tile { transition: none; } }
+/* Creature Lab: sorting bins that double as Bugley's memory */
+.teach-bench { padding: 18px 14px; min-height: 0; }
+.teach-bin { background: color-mix(in oklab, var(--adventure-paper) 92%, transparent); }
+.teach-bin-yes { border-color: var(--game-good); }
+.teach-bin-no { border-color: var(--game-miss); }
+.teach-chip { display: grid; place-items: center; border-radius: 10px; background: var(--adventure-soft); padding: 1px; }
+.teach-chip-why { background: var(--primary); }
+.teach-item { min-width: 170px; z-index: 1; box-shadow: var(--adventure-shadow); }
+.teach-right { border-color: var(--game-good); box-shadow: 0 0 0 4px color-mix(in oklab, var(--game-good) 35%, transparent); }
+.teach-wrong { border-color: var(--game-miss); box-shadow: 0 0 0 4px color-mix(in oklab, var(--game-miss) 30%, transparent); }
+.teach-secret { background: var(--adventure-ink); color: var(--adventure-paper); border-color: var(--adventure-paper); box-shadow: var(--adventure-shadow); }
+.teach-secret-right { background: var(--game-good); }
+.teach-secret-wrong { background: var(--game-miss); }
+.teach-miss { color: var(--game-miss); }
+.teach-fixed { border-color: var(--game-good); background: color-mix(in oklab, var(--game-good) 14%, white); }
+.teach-still { border-color: var(--game-miss); border-style: dashed; }
+@media (max-width: 600px) { .teach-bench { padding: 10px 8px; } .teach-item { padding: 8px 18px; min-width: 150px; } }
+@media (min-width: 768px) { .teach-bench { padding: 30px 22px; } .teach-item > svg { width: 150px; height: 150px; } .teach-chip > svg { width: 46px; height: 46px; } .teach-bin { min-height: 190px; justify-content: center; } }
+.ocean-thing { width: clamp(44px, 9vw, 72px); height: clamp(44px, 9vw, 72px); }
+.ocean-slip-good { border-color: var(--game-good); } .ocean-slip-bad { border-color: var(--game-miss); }
+.dragon-decoy { font-size: inherit; } .dragon-decoy > svg { width: 82%; height: 82%; }
+.dragon-disguise { font-size: inherit; line-height: 0; }
+.meadow-try { display: inline-grid; place-items: center; width: 26px; height: 26px; margin-inline: 2px; border-radius: 50%; font-weight: 900; color: var(--adventure-paper); }
+.meadow-try-right { background: var(--game-good); } .meadow-try-wrong { background: var(--game-miss); } .meadow-try-lucky { background: var(--adventure-soft); }
+.manor-trait { display: inline-grid; border-radius: 6px; padding: 1px; }
+.manor-trait-hit { background: var(--primary); }
+.manor-accused { border-color: var(--play-coral); box-shadow: 0 0 0 3px color-mix(in oklab, var(--play-coral) 35%, transparent); }

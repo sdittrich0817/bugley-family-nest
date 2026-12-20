@@ -4,6 +4,8 @@ import { Button } from '@/components/ui/button';
 import { Bugley } from '@/components/brand/Bugley';
 import { DIVES, LANES, diveLesson, makeDive, oceanRules, oceanStars, SURE, type Choice, type Dive, type OceanRules, type Wave } from '@/lib/ocean-quest';
 import { cn } from '@/lib/utils';
+import { GameFinish } from './kit';
+import { Piece } from './pieces';
 import ocean from '@/assets/games/world-ocean.jpg';
 import submarine from '@/assets/games/explorer-sub.png';
 
@@ -18,21 +20,15 @@ export function OceanQuest({ stage, band, onExit, onWin, random }: { stage: Stag
     const stars = oceanStars(result.treasure, result.total, result.hearts);
     const next = DIVES[DIVES.indexOf(dive) + 1], lesson = diveLesson(result.choices, result.lampsLeft);
     const slips = result.choices.filter((c) => !c.sonar.right).slice(0, 4);
-    return <div className="ocean-world space-y-4 rounded-lg p-5 text-center">
-      <Bugley stage={stage} expression={stars ? 'celebrating' : 'oops'} glow size={110} className="mx-auto" />
-      <h2 className="text-3xl">{stars ? 'Dive complete!' : 'Out of hearts!'}</h2>
-      <p className="flex justify-center gap-1" aria-label={`${stars} of 3 stars`}>{[1, 2, 3].map((n) => <Star key={n} className={cn('size-8', n <= stars ? 'fill-primary text-primary' : 'text-muted-foreground')} />)}</p>
-      <p className="text-lg font-bold">💎 {result.treasure} of {result.total} treasures{result.lamps > 0 && <> · 🔦 {result.lamps - result.lampsLeft} of {result.lamps} lights used</>}</p>
-      {result.wrong > 0 && <div className="rounded-lg bg-card p-3 text-left"><p className="text-center">My sonar was wrong <b>{result.wrong}</b> {result.wrong === 1 ? 'time' : 'times'}. You caught <b>{result.caught}</b>!</p>
-        <ul className="mx-auto mt-2 max-w-md space-y-1 text-sm">{slips.map((c, k) => <li key={k}><span aria-hidden>{c.good ? '✅' : '❌'}</span> Sonar said {c.sonar.label} ({c.sonar.pct}% sure). It was a {c.thing.name} {c.thing.emoji}. <span className="font-bold">{c.lit ? 'You checked with your light.' : c.good ? 'You didn’t fall for it.' : 'It tricked you.'}</span></li>)}</ul></div>}
-      <div className="border-y-2 border-primary py-4"><h3 className="text-xl">{lesson.title}</h3><p className="mx-auto mt-2 max-w-lg">{lesson.body}</p></div>
-      <p className="rounded-lg bg-card p-3 text-sm"><b>AI secret:</b> My sonar is a pretend guessing machine made of a few simple rules, not a real AI. Real AI makes guesses too. My sonar always tells you when it isn’t sure. Not every AI does!</p>
-      <div className="flex flex-wrap justify-center gap-2">
-        {next && stars > 0 && <Button size="lg" onClick={() => { setDive(next); setResult(null); setRun((n) => n + 1); }}>{next.emoji} Next: {next.name}</Button>}
-        <Button size="lg" variant="outline" onClick={() => { setResult(null); setRun((n) => n + 1); }}><RotateCcw />Dive again</Button>
-        <Button size="lg" variant="outline" onClick={() => { setDive(null); setResult(null); }}>Dives</Button>
-        <Button size="lg" variant="ghost" onClick={onExit}><ArrowLeft />All games</Button>
-      </div>
+    return <div className="ocean-world">
+      <GameFinish art={ocean} stage={stage} mood={stars ? 'celebrating' : 'oops'} title={stars ? 'Dive complete!' : 'Out of hearts!'} stars={stars} testId="ocean-done"
+        stats={[`💎 ${result.treasure} of ${result.total} treasures`, ...(result.lamps > 0 ? [`🔦 ${result.lamps - result.lampsLeft} of ${result.lamps} lights used`] : [])]}
+        note={lesson} kind="My sonar is a pretend guessing machine made of a few simple rules, not a real AI. It always tells you when it isn’t sure. Not every AI does!"
+        actions={[...(next && stars > 0 ? [{ label: `Next: ${next.name}`, onClick: () => { setDive(next); setResult(null); setRun((n) => n + 1); }, primary: true }] : []), { label: 'Dive again', icon: <RotateCcw />, onClick: () => { setResult(null); setRun((n) => n + 1); }, primary: !(next && stars > 0) }, { label: 'Dives', onClick: () => { setDive(null); setResult(null); } }, { label: 'All games', icon: <ArrowLeft />, onClick: onExit }]}>
+        {result.wrong > 0 && <div><p className="text-center">My sonar was wrong <b>{result.wrong}</b> {result.wrong === 1 ? 'time' : 'times'}. You caught <b>{result.caught}</b>!</p>
+          <ul className="mx-auto mt-2 grid max-w-xl gap-2 sm:grid-cols-2">{slips.map((c, k) => <li key={k} className={cn('game-tile flex items-center gap-2 p-2 text-left text-sm', c.good ? 'ocean-slip-good' : 'ocean-slip-bad')}><Piece name={c.thing.name} fallback={c.thing.emoji} size={40} />
+            <span>Sonar said {c.sonar.label} ({c.sonar.pct}% sure). It was a {c.thing.name}. <b>{c.lit ? 'You checked with your light.' : c.good ? 'You didn’t fall for it.' : 'It tricked you.'}</b></span></li>)}</ul></div>}
+      </GameFinish>
     </div>;
   }
   return <div className="ocean-world space-y-4 rounded-lg p-5">
@@ -40,7 +36,7 @@ export function OceanQuest({ stage, band, onExit, onWin, random }: { stage: Stag
     <div className="flex items-center gap-3"><Bugley stage={stage} expression="curious" glow size={96} className="arcade-bob shrink-0" />
       <div className="min-w-0"><h2 className="text-3xl">Ocean Quest</h2><p>Grab treasure 💎 and dodge danger 🪼. In dark water you can’t see what’s coming, so my sonar guesses for you. Is it sure?</p></div></div>
     <ol className="grid gap-2 text-sm font-bold sm:grid-cols-3" aria-label="How to play">{['↕️ Steer into treasure, away from danger', '📡 Read my sonar: sure or not sure?', '🔦 Not sure? Shine your light. You only get a few!'].map((t) => <li key={t} className="rounded-lg border-2 border-border bg-card p-3 text-center">{t}</li>)}</ol>
-    <div className="grid gap-3 sm:grid-cols-3">{DIVES.map((d) => { const lamps = oceanRules(band, d).lamps; return <button key={d.key} type="button" onClick={() => { setDive(d); setRun((n) => n + 1); }} className="rounded-lg border-2 border-border bg-card p-4 text-left shadow-soft transition hover:border-primary">
+    <div className="grid gap-3 sm:grid-cols-3">{DIVES.map((d) => { const lamps = oceanRules(band, d).lamps; return <button key={d.key} type="button" onClick={() => { setDive(d); setRun((n) => n + 1); }} className="game-tile p-4 text-left">
       <span className="text-4xl">{d.emoji}</span><h3 className="mt-1 text-xl">{d.name}</h3><p className="text-sm text-muted-foreground">{d.blurb}</p><p className="mt-1 text-sm font-bold">{lamps ? `🔦 ${lamps} lights` : '👀 You can see everything'}</p>
     </button>; })}</div>
     <Button variant="ghost" onClick={onExit}><ArrowLeft />All games</Button>
@@ -50,7 +46,7 @@ export function OceanQuest({ stage, band, onExit, onWin, random }: { stage: Stag
 function DiveRun({ dive, stage, rules, random, onDone }: { dive: Dive; stage: Stage; rules: OceanRules; random?: (() => number) | undefined; onDone: (r: Result) => void }) {
   const [waves] = useState<Wave[]>(() => makeDive(dive, random ?? Math.random, rules.items));
   const [i, setI] = useState(0), [t, setT] = useState(0), [lane, setLane] = useState(1), [flash, setFlash] = useState<string | null>(null);
-  const [lit, setLit] = useState(false), [lamps, setLamps] = useState(rules.lamps);
+  const [lit, setLit] = useState(false), [lamps, setLamps] = useState(rules.lamps), [fx, setFx] = useState<'good' | 'bad' | null>(null);
   const laneRef = useRef(1), litRef = useRef(false), lampsRef = useRef(rules.lamps);
   const stats = useRef({ treasure: 0, hearts: 3, wrong: 0, caught: 0, choices: [] as Choice[] });
   laneRef.current = lane;
@@ -77,7 +73,7 @@ function DiveRun({ dive, stage, rules, random, onDone }: { dive: Dive; stage: St
       s.choices.push({ thing: w.thing, sonar: w.sonar, lit: litRef.current, good });
       if (!w.sonar.right) { s.wrong++; if (good) s.caught++; }
       if (hit && treasure) s.treasure++; else if (hit) s.hearts--;
-      const what = `${w.thing.name} ${w.thing.emoji}`;
+      const what = w.thing.name; setFx(hit ? (treasure ? 'good' : 'bad') : null);
       setFlash(`${hit ? (treasure ? `+1 ${what}!` : `Ouch! A ${what}!`) : treasure ? `That was a ${what}. Missed it!` : `Phew! You dodged a ${what}.`}${w.sonar.right ? '' : ' My sonar was wrong!'}`);
       litRef.current = false; setLit(false);
       if (s.hearts <= 0 || i + 1 >= waves.length) onDone({ ...s, total, lamps: rules.lamps, lampsLeft: lampsRef.current });
@@ -96,19 +92,19 @@ function DiveRun({ dive, stage, rules, random, onDone }: { dive: Dive; stage: St
     : rules.meter === 'hint' ? (lamps > 0 ? `Only ${w.sonar.pct}% sure it’s ${label}. Shine your light to check!` : `Only ${w.sonar.pct}% sure it’s ${label}. No light left. You choose!`)
     : `${w.sonar.pct}% sure it’s ${label}. Trust it, or check?`;
   return <div className="space-y-3">
-    <div className="flex flex-wrap items-center justify-between gap-2 text-lg font-bold">
-      <span>{dive.emoji} {dive.name} · {i + 1}/{waves.length}</span>
-      <span className="flex items-center gap-3"><span>💎 {stats.current.treasure}</span>{murky && <span aria-label={`${lamps} lights left`}>🔦 {lamps}</span>}<span className="flex" aria-label={`${stats.current.hearts} hearts left`}>{[0, 1, 2].map((n) => <Heart key={n} className={cn('size-6', n < stats.current.hearts ? 'fill-destructive text-destructive' : 'text-muted-foreground')} />)}</span></span>
+    <div className="game-hud">
+      <span className="game-chip">{dive.emoji} {dive.name} · {i + 1}/{waves.length}</span>
+      <span className="flex items-center gap-2"><span className="game-chip">💎 {stats.current.treasure}</span>{murky && <span className="game-chip" aria-label={`${lamps} lights left`}>🔦 {lamps}</span>}<span className="game-chip flex" aria-label={`${stats.current.hearts} hearts left`}>{[0, 1, 2].map((n) => <Heart key={n} className={cn('size-6', n < stats.current.hearts ? 'fill-destructive text-destructive' : 'text-muted-foreground')} />)}</span></span>
     </div>
     <div className="ocean-sea relative aspect-[16/9] w-full overflow-hidden rounded-lg border-4 border-border" style={{ ['--murk' as string]: dive.murk }} onPointerDown={(e) => { const r = e.currentTarget.getBoundingClientRect(); setLane(Math.min(LANES - 1, Math.floor(((e.clientY - r.top) / r.height) * LANES))); }}>
       <img src={ocean} width={1536} height={1024} alt="" className="adventure-world" />
       <div className="ocean-murk absolute inset-0" />
       {[12, 30, 55, 72, 88].map((x, n) => <span key={x} className="ocean-bubble absolute bottom-0 size-3 rounded-full" style={{ left: `${x}%`, animationDelay: `${n * 0.7}s` }} />)}
-      <div className="ocean-sub absolute left-[3%] -translate-y-1/2 transition-[top] duration-150" style={{ top: laneTop(lane) }} aria-label="Your submarine"><img src={submarine} width={816} height={816} alt="" /><span className={cn('ocean-beam absolute left-full top-1/2 h-8 w-24 -translate-y-1/2', lit && 'ocean-beam-lit')} /></div>
+      <div className="ocean-sub absolute left-[3%] -translate-y-1/2 transition-[top] duration-150" style={{ top: laneTop(lane) }} aria-label="Your submarine"><img key={`${i}-${fx}`} src={submarine} width={816} height={816} alt="" className={fx === 'good' ? 'game-pop' : fx === 'bad' ? 'game-shake' : undefined} /><span className={cn('ocean-beam absolute left-full top-1/2 h-8 w-24 -translate-y-1/2', lit && 'ocean-beam-lit')} /></div>
       <div className="absolute -translate-x-1/2 -translate-y-1/2 text-center" style={{ left: `clamp(4.6rem, ${100 - t * 84}%, calc(100% - 4.6rem))`, top: laneTop(w.lane) }}>
         {showSonar && <div className={cn('mb-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-bold shadow-soft sm:text-sm', label === 'treasure' ? 'bg-play-mint' : 'bg-play-coral', !sure && rules.meter !== 'number' && 'ocean-unsure')}>
           {WORD[label]} · {rules.meter === 'words' ? (sure ? 'Sure!' : 'Not sure 🤔') : `${w.sonar.pct}%${!sure && rules.meter === 'hint' ? ' 🤔' : ''}`}</div>}
-        {hidden ? <span className="ocean-mystery mx-auto" role="img" aria-label="Something hidden in the dark water">?</span> : <span className={cn('block text-5xl sm:text-6xl', lit && 'ocean-lit')} role="img" aria-label={w.thing.name}>{w.thing.emoji}</span>}
+        {hidden ? <span className="ocean-mystery mx-auto" role="img" aria-label="Something hidden in the dark water">?</span> : <Piece name={w.thing.name} fallback={w.thing.emoji} label={w.thing.name} size={64} className={cn('ocean-thing mx-auto', lit && 'ocean-lit game-pop')} />}
       </div>
       {flash && <div key={i} role="status" className="story-word absolute left-1/2 top-3 w-max max-w-[94%] -translate-x-1/2 rounded-full bg-card px-3 py-1 text-center text-sm font-bold sm:text-base">{flash}</div>}
     </div>

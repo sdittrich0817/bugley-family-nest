@@ -6,6 +6,8 @@ import { useScrollTopOn } from '@/lib/scroll';
 import { dragonTakeaway } from '@/lib/takeaways';
 import { cameraGuess, cameraWhy, checkPhoto, dragonRules, flightSummary, makeFlight, ROUND_MS, startWeights, sureWord, teachCamera, weightChanges, type FlightPhoto, type Look, type Sighting, type Weights } from '@/lib/dragon-catch';
 import { cn } from '@/lib/utils';
+import { GameFinish } from './kit';
+import { Piece } from './pieces';
 import valley from '@/assets/games/world-dragon.jpg';
 import dragon from '@/assets/games/adventure-dragon.png';
 import butterfly from '@/assets/games/specimen-butterfly.png';
@@ -13,15 +15,15 @@ import dragonfly from '@/assets/games/specimen-dragonfly.png';
 
 type Stage = NonNullable<React.ComponentProps<typeof Bugley>['stage']>;
 type Passed = { sighting: Sighting; camera: boolean };
-const EMOJI: Partial<Record<Look, string>> = { cloud: '☁️', rock: '🪨', bush: '🌳', kite: '🪁', bat: '🦇', eagle: '🦅', lizard: '🦎', crocodile: '🐊', dinosaur: '🦕' };
+const DECOY: Partial<Record<Look, string>> = { cloud: 'cloud', rock: 'rock', bush: 'tree', kite: 'kite', bat: 'bat-animal', eagle: 'eagle', lizard: 'lizard', crocodile: 'crocodile', dinosaur: 'dinosaur' };
 
-/** Existing art only: one dragon picture restyled in CSS, two bug pictures, and emoji for the other look-alikes. */
+/** One dragon painting restyled in CSS, two bug paintings, and locally drawn pieces for the other look-alikes. */
 function Subject({ sighting }: { sighting: Pick<Sighting, 'look' | 'name' | 'dragon'> }) {
   if (sighting.look === 'butterfly' || sighting.look === 'dragonfly') return <div className="dragon-subject dragon-bug"><img src={sighting.look === 'butterfly' ? butterfly : dragonfly} width={816} height={816} alt={sighting.name} draggable={false} /></div>;
-  if (!sighting.dragon) return <span className="dragon-decoy" role="img" aria-label={sighting.name}>{EMOJI[sighting.look] ?? '❓'}</span>;
+  if (!sighting.dragon) return <div className="dragon-decoy"><Piece name={DECOY[sighting.look] ?? ''} fallback="❓" label={sighting.name} size={96} /></div>;
   return <div className={cn('dragon-subject', `dragon-${sighting.look}`)}>
     <img src={dragon} width={1024} height={1024} alt={sighting.name} draggable={false} />
-    {sighting.look === 'leaf-dragon' && <><span className="dragon-disguise" aria-hidden>🌿</span><span className="dragon-disguise dragon-disguise-b" aria-hidden>🌿</span></>}
+    {sighting.look === 'leaf-dragon' && <><span className="dragon-disguise" aria-hidden><Piece name="leaf" size={44} /></span><span className="dragon-disguise dragon-disguise-b" aria-hidden><Piece name="leaf" size={44} /></span></>}
   </div>;
 }
 
@@ -91,24 +93,23 @@ export function DragonCatch({ stage, band, onExit, random }: { stage: Stage; ban
 
   if (phase === 'done') {
     const changes = weightChanges(flightStart, weights), t = dragonTakeaway({ checked: sum.right, corrections: sum.corrections, changes });
-    return <div className="space-y-5 text-center">
-      <Bugley stage={stage} expression="celebrating" glow size={140} className="mx-auto studio-guide-fly" />
-      <h2 className="text-3xl">{expired ? 'Time to land!' : good >= rules.goal ? 'Dragon album complete!' : 'What a dragon adventure!'}</h2>
-      <p className="text-xl font-bold">📸 {good} of {rules.goal} dragon photos · {sum.corrections} camera {sum.corrections === 1 ? 'mistake' : 'mistakes'} caught</p>
-      <div className="flex flex-wrap justify-center gap-3">{photos.filter(p => p.correct && p.sighting.dragon).map(p => <div key={p.sighting.id} className="dragon-print"><Subject sighting={p.sighting} /><span>{p.sighting.name}</span></div>)}</div>
+    return <GameFinish art={valley} stage={stage} mood={expired ? 'happy' : 'celebrating'} title={expired ? 'Time to land!' : good >= rules.goal ? 'Dragon album complete!' : 'What a dragon adventure!'} testId="dragon-done"
+      stats={[`📸 ${good} of ${rules.goal} dragon photos · ${sum.corrections} camera ${sum.corrections === 1 ? 'mistake' : 'mistakes'} caught`]} note={t}
+      kind="Dragon Eye is a pretend practice camera inside this game. It adds up points for clues, and your corrections change the points. A few examples never make it perfect, and real AI can be fooled by look-alikes too."
+      actions={[{ label: changes.length || flights > 1 ? 'Next flight: test Dragon Eye' : 'Fly again', icon: <RotateCcw />, onClick: () => start(), primary: true }, ...(changes.length > 0 || flights > 1 ? [{ label: 'Start over with a fresh camera', onClick: () => start(true) }] : []), { label: 'All games', icon: <ArrowLeft />, onClick: onExit }]}>
+      <div className="flex flex-wrap justify-center gap-3">{photos.filter(p => p.correct && p.sighting.dragon).map(p => <div key={p.sighting.id} className="dragon-print game-pop"><Subject sighting={p.sighting} /><span>{p.sighting.name}</span></div>)}</div>
+      <div className="space-y-1 text-center text-sm">
       {sum.checked > 0 && <p>You were right on {sum.right} of {sum.checked} photos. Dragon Eye’s first guess was right on {sum.cameraRight} of {sum.checked}.</p>}
       {sum.fooled > 0 && <p>{sum.fooled === 1 ? 'Once' : `${sum.fooled} times`} the camera’s guess was wrong and you agreed with it. Look for the clue it missed next flight!</p>}
       {sum.passedDragons > 0 && <p>{sum.passedDragons} {sum.passedDragons === 1 ? 'dragon' : 'dragons'} flew past{sum.passedOnNo > 0 ? `, ${sum.passedOnNo === sum.passedDragons ? '' : `${sum.passedOnNo} of them `}while the camera said “not a dragon”` : ''}.</p>}
-      <div className="border-y-2 border-primary py-4"><h3 className="text-xl">{t.title}</h3><p className="mx-auto mt-2 max-w-xl">{t.body}</p></div>
-      <p className="mx-auto max-w-xl rounded-md bg-card p-3 text-sm"><strong>💡 AI secret:</strong> Dragon Eye is a pretend practice camera inside this game. It adds up points for clues, and your corrections change the points. A few examples never make it perfect. Real AI works with far more clues and examples, and it can be fooled by look-alikes too.</p>
-      <div className="flex flex-wrap justify-center gap-2"><Button size="lg" onClick={() => start()}><RotateCcw />{changes.length || flights > 1 ? 'Next flight: test Dragon Eye' : 'Fly again'}</Button>{(changes.length > 0 || flights > 1) && <Button size="lg" variant="outline" onClick={() => start(true)}>Start over with a fresh camera</Button>}<Button size="lg" variant="outline" onClick={onExit}><ArrowLeft />All games</Button></div>
-    </div>;
+      </div>
+    </GameFinish>;
   }
   if (!sighting || !guess) return null;
   const aligned = lane === sighting.lane;
   const right = shown !== null && checkPhoto(sighting, shown.answer), cameraWasRight = shown !== null && shown.guess.dragon === sighting.dragon;
   return <div className="space-y-3">
-    <div className="flex flex-wrap items-center justify-between gap-2 font-bold"><span>📸 Dragon photos {good}/{rules.goal}</span><span>🎞️ Film left {film}</span><span>Sighting {index + 1}/{deck.length}{flights > 1 && ` · flight ${flights}`}</span></div>
+    <div className="game-hud"><span className="game-chip">📸 Dragon photos {good}/{rules.goal}</span><span className="game-chip">🎞️ Film left {film}</span><span className="game-chip">Sighting {index + 1}/{deck.length}{flights > 1 && ` · flight ${flights}`}</span></div>
     <div className={cn('dragon-scene', phase === 'photo' && 'dragon-photo-scene')}>
       <img src={valley} width={1536} height={1024} alt="Dragon Valley" className="dragon-world" />
       {phase === 'fly' ? <>

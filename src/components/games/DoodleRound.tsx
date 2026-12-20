@@ -6,11 +6,11 @@ import { DOODLE_TURNS, doodlePicture, doodleTarget, type PlayState, type Stroke 
 import { cn } from '@/lib/utils';
 import workshop from '@/assets/games/cover-doodle.jpg';
 
-type Props = { state: PlayState; busy: boolean; disabled: boolean; stage: string; strokes: Stroke[]; onStrokes: (s: Stroke[]) => void; onGuess: () => void };
+type Props = { saveKey?: string | undefined; state: PlayState; busy: boolean; disabled: boolean; stage: string; strokes: Stroke[]; onStrokes: (s: Stroke[]) => void; onGuess: () => void };
 
 const MAX_GUESSES = 6;
 
-export function DoodleRound({ state, busy, disabled, stage, strokes, onStrokes, onGuess }: Props) {
+export function DoodleRound({ saveKey, state, busy, disabled, stage, strokes, onStrokes, onGuess }: Props) {
   const target = doodleTarget(state), thought = state.doodle, got = state.drawingGuessed === true;
   const used = state.drawGuesses ?? 0, hasInk = strokes.some(s => s.points.length > 1);
   const step = got ? 3 : busy ? 2 : thought ? 3 : 1;
@@ -26,7 +26,7 @@ export function DoodleRound({ state, busy, disabled, stage, strokes, onStrokes, 
     <p className="rounded-md border border-border bg-card px-3 py-2 text-sm"><strong>Real AI at work:</strong> a real AI helper looks at your drawing in this game. It is not one of Bugley’s pretend practice brains, and it can guess wrong.</p>
     <div className="grid items-start gap-4 md:grid-cols-[1fr_minmax(0,18rem)]">
       <div className="relative">
-        <DoodleCanvas key={state.turn} disabled={disabled || got} onChange={onStrokes} />
+        <DoodleCanvas key={state.turn} saveKey={saveKey} disabled={disabled || got} onChange={onStrokes} />
         {busy && <div className="doodle-scan pointer-events-none absolute inset-x-0 top-0 mx-auto aspect-square w-full max-w-lg overflow-hidden rounded-lg" aria-hidden><span /></div>}
       </div>
       <aside className="space-y-3 rounded-lg border-2 border-border bg-card p-4" aria-live="polite">

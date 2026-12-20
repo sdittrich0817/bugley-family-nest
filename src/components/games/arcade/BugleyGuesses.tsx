@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, Brain, Check, HelpCircle, Repeat, RotateCcw, Sparkles, Volume2, X } from 'lucide-react';
 import { GuessDetective } from './GuessDetective';
+import { GameFinish } from './kit';
+import { Piece } from './pieces';
 import { Button } from '@/components/ui/button';
 import { Bugley } from '@/components/brand/Bugley';
 import { THINGS, QUESTIONS, MAX_QUESTIONS, ROUND_MS, narrow, nextQuestion, separatingQuestion, type Answer, type ClueAnswer, type Thing } from '@/lib/guess-garden';
@@ -48,8 +50,8 @@ export function BugleyGuesses({ stage, band, random, onExit }: { stage: Stage; b
     window.speechSynthesis.cancel(); const speech = new SpeechSynthesisUtterance(line); speech.rate = 0.9; window.speechSynthesis.speak(speech);
   }
   const Tiles = ({choose}: {choose?: (t:Thing)=>void}) => <div className="grid grid-cols-4 gap-2 sm:grid-cols-6" aria-label="Secret pictures">{THINGS.map(t => choose
-    ? <Button key={t.name} variant="outline" className="guess-tile h-auto min-h-20 flex-col gap-1 rounded-lg px-1 py-2" onClick={()=>choose(t)}><span className="text-3xl">{t.emoji}</span><span className="whitespace-normal text-center text-xs">{t.name}</span></Button>
-    : <div key={t.name} className={cn('guess-tile flex min-h-20 flex-col items-center justify-center rounded-lg border-2 px-1 py-2', phase === 'pick' || pool.includes(t) ? 'border-border bg-card' : 'border-transparent bg-muted opacity-25 grayscale')}><span className="text-3xl" aria-hidden="true">{t.emoji}</span><span className="text-center text-xs font-bold">{t.name}</span></div>)}</div>;
+    ? <button type="button" key={t.name} className="game-tile guess-tile flex min-h-20 flex-col items-center gap-0.5 px-1 py-2" onClick={()=>choose(t)}><Piece name={t.name} fallback={t.emoji} size={44}/><span className="text-center text-xs font-bold">{t.name}</span></button>
+    : <div key={t.name} className={cn('game-tile guess-tile flex min-h-20 flex-col items-center justify-center gap-0.5 px-1 py-2', !(phase === 'pick' || pool.includes(t)) && 'game-tile-out')}><Piece name={t.name} fallback={t.emoji} size={44}/><span className="text-center text-xs font-bold">{t.name}</span></div>)}</div>;
   const missing = real && guessed ? separatingQuestion(guessed,real) : undefined;
   return <div className="space-y-5">
     <section className="relative overflow-hidden guess-world">
@@ -68,9 +70,15 @@ export function BugleyGuesses({ stage, band, random, onExit }: { stage: Stage; b
         <details className="border-t border-border py-3"><summary className="cursor-pointer font-bold text-sm">Why this question?</summary><p className="mt-2 text-sm">A “yes” keeps {narrow(pool,q.id,'yes').length} pictures. A “no” keeps {narrow(pool,q.id,'no').length}. I choose a clue that splits my choices into two small groups.</p>{lastQuestion && <p className="mt-2 text-xs text-muted-foreground">Last clue: {lastQuestion.text} — {last?.answer === 'unsure' ? 'not sure' : last?.answer}</p>}</details>
       </section>
     </>}
-    {phase==='guess' && <div className="space-y-4 text-center"><div className="guess-question py-6"><span className="block text-8xl">{guessed?.emoji ?? '🌀'}</span><h3 className="mt-3 text-3xl capitalize">{guessed?.name ?? 'A surprising secret!'}</h3><p className="mt-2 text-sm">{pool.length} {pool.length===1?'picture fits':'pictures fit'} your clues.</p></div><div className="flex flex-wrap justify-center gap-3">{guessed && <Button size="lg" onClick={()=>{setCorrect(true);setReal(guessed);setPhase('done');}}><Check/>You got it!</Button>}<Button size="lg" variant="outline" onClick={()=>setPhase('reveal')}><X/>{guessed ? 'Not my secret!' : 'Show my secret'}</Button></div></div>}
+    {phase==='guess' && <div className="space-y-4 text-center"><div className="guess-question py-6"><span className="game-pop inline-block">{guessed ? <Piece name={guessed.name} fallback={guessed.emoji} size={128}/> : <span className="block text-8xl">🌀</span>}</span><h3 className="mt-3 text-3xl capitalize">{guessed?.name ?? 'A surprising secret!'}</h3><p className="mt-2 text-sm">{pool.length} {pool.length===1?'picture fits':'pictures fit'} your clues.</p></div><div className="flex flex-wrap justify-center gap-3">{guessed && <Button size="lg" onClick={()=>{setCorrect(true);setReal(guessed);setPhase('done');}}><Check/>You got it!</Button>}<Button size="lg" variant="outline" onClick={()=>setPhase('reveal')}><X/>{guessed ? 'Not my secret!' : 'Show my secret'}</Button></div></div>}
     {phase==='reveal' && <><Tiles choose={t=>{setReal(t);setCorrect(false);setPhase('done');}}/><Button variant="outline" className="w-full" onClick={()=>{setReal(null);setPhase('done');}}>Mine isn’t in these pictures</Button></>}
-    {phase==='done' && <section className="space-y-5 py-5 text-center step-enter"><span className="block text-7xl">{expired ? '🌱' : real?.emoji ?? '✨'}</span><h3 className="text-3xl">{expired ? 'Clue break!' : correct ? 'Secret discovered!' : 'You stumped Bugley!'}</h3>{real && <p className="font-display text-lg">Your secret: {real.name}</p>}<div className="bg-play-mint px-4 py-5 text-sm leading-relaxed"><strong className="flex items-center justify-center gap-2 text-base"><Brain/>AI discovery</strong><p className="mx-auto mt-2 max-w-lg">{correct ? `Your answers narrowed ${THINGS.length} pictures to ${pool.length}. That’s how a decision tree works: each clue makes a smaller branch!` : missing ? `A clue I could check next time: “${missing.text}” Good questions help a computer tell similar things apart.` : 'I can only choose from pictures I know. A computer can miss things, especially when its examples or clues are missing.'}</p></div><div className="flex flex-wrap justify-center gap-3"><Button size="lg" onClick={reset}><RotateCcw/>Play again</Button><Button size="lg" variant="outline" onClick={()=>setSwapped(true)}><Repeat/>Swap: I’ll be the detective!</Button><Button size="lg" variant="outline" onClick={onExit}><ArrowLeft/>All games</Button></div></section>}
+    {phase==='done' && <GameFinish art={garden} stage={stage} mood={expired ? 'happy' : correct ? 'celebrating' : 'oops'} title={expired ? 'Clue break!' : correct ? 'Secret discovered!' : 'You stumped Bugley!'}
+      stats={expired ? [] : [`${history.length} ${history.length===1?'clue':'clues'}`, `${THINGS.length} → ${pool.length} pictures`]}
+      note={{ title: 'AI discovery', body: correct ? `Your answers narrowed ${THINGS.length} pictures to ${pool.length}. That’s how a decision tree works: each clue makes a smaller branch!` : missing ? `A clue I could check next time: “${missing.text}” Good questions help a computer tell similar things apart.` : 'I can only choose from pictures I know. A computer can miss things, especially when its examples or clues are missing.' }}
+      kind="My garden brain is a small set of yes-or-no rules inside this game. It is not a big AI."
+      actions={[{ label: 'Play again', icon: <RotateCcw/>, onClick: reset, primary: true }, { label: 'Swap: I’ll be the detective!', icon: <Repeat/>, onClick: ()=>setSwapped(true) }, { label: 'All games', icon: <ArrowLeft/>, onClick: onExit }]}>
+      {real && <div className="flex flex-col items-center"><Piece name={real.name} fallback={real.emoji} size={96} className="game-pop"/><p className="font-display text-lg">Your secret: {real.name}</p></div>}
+    </GameFinish>}
     </>}
   </div>;
 }

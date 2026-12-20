@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Check, CornerUpLeft, CornerUpRight, Flag, Play, RotateCcw, Shuffle, Star, StepForward, Timer, Trash2, Trophy, Undo2, Volume2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, CornerUpLeft, CornerUpRight, Flag, Play, RotateCcw, Shuffle, StepForward, Timer, Trash2, Trophy, Undo2, Volume2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Bugley } from '@/components/brand/Bugley';
 import { speak } from '@/components/studio/Sidekick';
@@ -8,6 +8,7 @@ import { readProgress, recordBest, unlockLevel, updateProgress } from '@/lib/arc
 import { useScrollTopOn } from '@/lib/scroll';
 import { cn } from '@/lib/utils';
 import space from '@/assets/games/world-maze.jpg';
+import { GameFinish, StarRow } from './kit';
 
 type Stage = NonNullable<React.ComponentProps<typeof Bugley>['stage']>;
 type Props = { childId: string; band: MazeBand; stage: Stage; onExit?: (() => void) | undefined };
@@ -40,12 +41,10 @@ export function CosmicMaze({ childId, band, stage, onExit }: Props) {
 
   if (over) {
     const note = mazeTakeaway({ runs: visit.runs, solved: visit.solved.length, fixes: visit.fixes, ways: Object.values(visit.ways).reduce((n, w) => n + w.length, 0) });
-    return <div className="step-enter mx-auto max-w-xl space-y-4 py-6 text-center" data-testid="maze-over">
-      <Bugley stage={stage} expression={visit.solved.length ? 'celebrating' : 'happy'} glow size={120} className="mx-auto" />
-      <h2 className="text-3xl">Time to land the rocket!</h2>
-      <div className="rounded-lg border-2 border-primary bg-card p-4"><p className="font-display text-xl">{note.title}</p><p className="mt-1">{note.body}</p></div>
-      <div className="flex flex-wrap justify-center gap-2"><Button size="lg" onClick={again}><RotateCcw />Fly again</Button>{onExit && <Button size="lg" variant="outline" onClick={onExit}>All games</Button>}</div>
-    </div>;
+    return <GameFinish art={space} stage={stage} mood={visit.solved.length ? 'celebrating' : 'happy'} title="Time to land the rocket!" testId="maze-over" note={note}
+      stats={[`🚀 ${visit.runs} ${visit.runs === 1 ? 'launch' : 'launches'}`, `🌀 ${visit.solved.length} ${visit.solved.length === 1 ? 'portal' : 'portals'}`, ...(visit.fixes ? [`🔧 ${visit.fixes} ${visit.fixes === 1 ? 'fix' : 'fixes'}`] : [])]}
+      kind="The rocket is not AI. It never guesses: it follows your rules exactly."
+      actions={[{ label: 'Fly again', icon: <RotateCcw />, onClick: again, primary: true }, ...(onExit ? [{ label: 'All games', onClick: onExit }] : [])]} />;
   }
 
   if (!pick) return <div className="space-y-5">
@@ -174,10 +173,10 @@ function RulesRun({ mode, level, title, R, stage, left, rules: allRules, setRule
         </div>}
       </div>
     </div>
-    {done && run && <div className="step-enter rounded-lg border-2 border-primary bg-card p-4 text-center" data-testid="maze-result">
+    {done && run && <div className={cn('step-enter rounded-lg border-2 bg-card p-4 text-center', won ? 'maze-won border-primary' : 'border-play-coral')} data-testid="maze-result">
       {mode === 'world' && won ? <>
         <p className="font-display text-2xl">Portal reached!</p>
-        <p className="my-1 flex justify-center gap-1" aria-label={`${stars ?? 0} of 3 stars`}>{[1, 2, 3].map((n) => <Star key={n} className={`size-8 ${stars !== null && n <= stars ? 'fill-primary text-primary' : 'text-muted-foreground'}`} />)}</p>
+        <StarRow stars={stars ?? 0} size="size-9" className="my-1" />
         <p className="text-sm text-muted-foreground">{run.me.gems.length < grid.gems.length ? 'Some gems were missed. Can different rules grab them?' : rules.length > level.parRules ? 'Every gem! Could fewer rules do the same trip?' : 'Every gem collected!'}</p>
         {R.ways && <p className="mt-1 text-sm">{ways.length > 1 ? `You have found ${ways.length} different ways for this world.` : 'There may be another set of rules that works too.'}</p>}
       </> : mode === 'race' ? <p className="font-display text-2xl">{raceTitle(run)}</p> : <p className="font-display text-xl">{stop?.short}</p>}

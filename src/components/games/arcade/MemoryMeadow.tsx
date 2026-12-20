@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Bugley } from '@/components/brand/Bugley';
 import { useScrollTopOn } from '@/lib/scroll';
 import { cn } from '@/lib/utils';
+import { GameFinish } from './kit';
 import { meadowTakeaway } from '@/lib/takeaways';
 import { FEATURE_WORD, makeMeadow, meadowDiffers, meadowGuess, meadowMatch, meadowRules, ruleLine, teachMeadow, MEADOW_ROUND_MS, type MeadowCard, type MeadowFeature, type MeadowGuess, type MeadowItem, type MeadowLearning } from '@/lib/memory-meadow';
 import meadow from '@/assets/games/world-meadow.jpg';
@@ -84,20 +85,21 @@ export function MemoryMeadow({ stage, band, onExit, random }: { stage: Stage; ba
         <div className="meadow-intro-bugs"><MeadowBug item={INTRO} /><Bugley stage={stage} size={130} expression="curious" glow className="studio-guide-fly" /></div>
       </div>
       <div className="flex items-center gap-3"><Bugley stage={stage} size={100} expression="curious" className="shrink-0" /><p className="text-lg font-bold">“I only look at a few details… so look-alike bugs can trick me. Prove me wrong and I’ll learn!”</p></div>
-    </> : phase === 'done' ? <div className="space-y-5 py-6 text-center">
-      <Bugley stage={stage} size={145} expression="celebrating" glow className="mx-auto studio-guide-fly" /><h2 className="text-3xl">{timedOut ? 'A little meadow break!' : 'The meadow is glowing!'}</h2>
-      <p className="text-xl font-bold">{matched.length} {matched.length === 1 ? 'pair' : 'pairs'} found · {caught} Bugley {caught === 1 ? 'mistake' : 'mistakes'} caught</p>
-      <div className="flex flex-wrap justify-center gap-3">{deck.filter(c => c.key.endsWith('-0') && matched.includes(c.item.id)).map(c => <div className="meadow-keepsake" key={c.key}><MeadowBug item={c.item} /></div>)}</div>
-      {tries.length > 0 && <p className="font-bold" aria-label={`Bugley’s guesses in order: ${tries.map(t => t.right ? (t.lucky ? 'lucky' : 'right') : 'wrong').join(', ')}`}>Bugley’s guesses, in order: {tries.map((t, i) => <span key={i} className="mx-0.5" aria-hidden>{t.right ? (t.lucky ? '🍀' : '✅') : '❌'}</span>)}{lucky > 0 && <span className="block text-sm font-normal">🍀 means a lucky guess: more than one leaf looked the same to him.</span>}</p>}
-      {(() => { const t = meadowTakeaway({ pairs: matched.length, caught, lucky, lessons: taught }); return <div className="border-y-2 border-primary py-4"><h3 className="text-xl">{t.title}</h3><p className="mx-auto mt-2 max-w-lg">{t.body}</p></div>; })()}
-      <p className="mx-auto max-w-lg rounded-md bg-card p-3 text-sm"><strong>💡 AI secret:</strong> Bugley’s meadow brain is a tiny practice learner that runs inside this game. It compares only the details it looks at. Real AI learns from millions of examples, and it can also miss details nobody showed it.</p>
-      <div className="flex flex-wrap justify-center gap-3"><Button size="lg" onClick={() => start()}><RotateCcw />{learned.length ? 'New meadow: test Bugley again' : 'New meadow'}</Button>{learned.length > 0 && <Button size="lg" variant="outline" onClick={() => start(true)}>New meadow, Bugley forgets</Button>}<Button size="lg" variant="outline" onClick={onExit}><ArrowLeft />All games</Button></div>
+    </> : phase === 'done' ? <div>
+      <GameFinish art={meadow} stage={stage} mood={timedOut ? 'happy' : 'celebrating'} title={timedOut ? 'A little meadow break!' : 'The meadow is glowing!'} testId="meadow-done"
+        stats={[`${matched.length} ${matched.length === 1 ? 'pair' : 'pairs'} found · ${caught} Bugley ${caught === 1 ? 'mistake' : 'mistakes'} caught`]}
+        note={meadowTakeaway({ pairs: matched.length, caught, lucky, lessons: taught })}
+        kind="Bugley’s meadow brain is a tiny practice learner that runs inside this game. It compares only the details it looks at. Real AI learns from far more examples, and can also miss details nobody showed it."
+        actions={[{ label: learned.length ? 'New meadow: test Bugley again' : 'New meadow', icon: <RotateCcw />, onClick: () => start(), primary: true }, ...(learned.length > 0 ? [{ label: 'New meadow, Bugley forgets', onClick: () => start(true) }] : []), { label: 'All games', icon: <ArrowLeft />, onClick: onExit }]}>
+        <div className="flex flex-wrap justify-center gap-3">{deck.filter(c => c.key.endsWith('-0') && matched.includes(c.item.id)).map(c => <div className="meadow-keepsake game-pop" key={c.key}><MeadowBug item={c.item} /></div>)}</div>
+        {tries.length > 0 && <p className="text-center font-bold" aria-label={`Bugley’s guesses in order: ${tries.map(t => t.right ? (t.lucky ? 'lucky' : 'right') : 'wrong').join(', ')}`}>Bugley’s guesses, in order: {tries.map((t, i) => <span key={i} className={cn('meadow-try', t.right ? (t.lucky ? 'meadow-try-lucky' : 'meadow-try-right') : 'meadow-try-wrong')} aria-hidden>{t.right ? (t.lucky ? '🍀' : '✓') : '✗'}</span>)}{lucky > 0 && <span className="block text-sm font-normal">🍀 means a lucky guess: more than one leaf looked the same to him.</span>}</p>}
+      </GameFinish>
     </div> : <>
-      <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl">{phase === 'peek' ? 'Take a good look…' : feedback ? all ? 'You found every twin!' : foundNow ? 'Twins!' : 'Look at those little details!' : selected.length ? 'Find its twin!' : 'Pick a leaf!'}</h2><span className="font-bold">🌼 {matched.length}/{pairs} pairs{meadows > 1 && ` · meadow ${meadows}`}</span></div>
+      <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl">{phase === 'peek' ? 'Take a good look…' : feedback ? all ? 'You found every twin!' : foundNow ? 'Twins!' : 'Look at those little details!' : selected.length ? 'Find its twin!' : 'Pick a leaf!'}</h2><span className="game-chip">🌼 {matched.length}/{pairs} pairs{meadows > 1 && ` · meadow ${meadows}`}</span></div>
       <div className="meadow-board"><img src={meadow} width={1536} height={1024} alt="" className="meadow-world" />
         <div className={cn('meadow-grid', `meadow-grid-${pairs}`)}>{deck.map((card, index) => {
           const found = matched.includes(card.item.id), picked = foundNow && guess?.card.key === card.key, faceUp = phase === 'peek' || found || selected.includes(index) || picked;
-          return <Button key={card.key} variant="ghost" className={cn('meadow-tile', faceUp && 'meadow-face', found && 'meadow-found', picked && 'meadow-suggested')} aria-label={faceUp ? `${card.item.name}, leaf ${index + 1}${found ? ', matched' : ''}${picked ? ', Bugley’s guess' : ''}` : `Flip leaf ${index + 1}`} aria-pressed={selected.includes(index)} disabled={phase === 'peek' || found || selected.includes(index) || feedback} onClick={() => flip(index)}>
+          return <Button key={card.key} variant="ghost" className={cn('meadow-tile', faceUp && 'meadow-face', found && 'meadow-found', picked && 'meadow-suggested', phase === 'play' && selected.includes(index) && !found && 'game-flip')} aria-label={faceUp ? `${card.item.name}, leaf ${index + 1}${found ? ', matched' : ''}${picked ? ', Bugley’s guess' : ''}` : `Flip leaf ${index + 1}`} aria-pressed={selected.includes(index)} disabled={phase === 'peek' || found || selected.includes(index) || feedback} onClick={() => flip(index)}>
             {faceUp ? <><MeadowBug item={card.item} /><span className="meadow-tile-name">{card.item.name}</span>{picked && <span className="meadow-guess-label">Bugley’s guess</span>}</> : <><Leaf className="meadow-leaf" /><span className="meadow-leaf-number">{index + 1}</span></>}
           </Button>;
         })}</div>
