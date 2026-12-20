@@ -171,7 +171,13 @@
 - [x] Complete offline browser matrix: 12/12 runs, 192 grouped checks at ages 6/8/11 × 320/390/820/1280; error/expiry/recovery, keyboard, visuals; separate touch drawing and normal-motion touch checks passed.
 - [x] Full regression 1,173 tests / 108 files; typecheck/build passed. Full Wave 2 review read 24 files; its one low feedback finding fixed and tested. Report/evidence delivered; no provider calls, real Glow, shared schema or publication. Stop for founder; no Wave 3.
 
-- [ ] Founder decisions: Mystery Manor is offered to ages 5–6 in the Arcade although the PLAY rule says 7+; Silly Story Blanks gives three stars for any three words, so it always qualifies for the daily bonus Glow; Cosmic Maze and Mystery Manor have no automatic stop.
+## Games 2.0 Wave 3 (Dec 20, preview only, not published)
+- [x] Cosmic Maze: Sprouts picture rules on fork-free paths; ordering, stepping, fuel mazes and compared ways for older children; on-board stop marker and what-the-rocket-saw picture; four-minute visit with an evidence-only finish note.
+- [x] Mystery Manor (arcade): age-sized cases, subtler robot mistakes, sureness dealt separately from correctness, limited clue tests, four-minute stop, finish note from the cases played. Still offered to Sprouts as before, with two picture clues.
+- [x] Silly Story Blanks: 27 sentences (was 9) drawn by the server into the saved round, per-word and reveal comparison with Bugley's counts, Sprouts wording; ages 5–9 gate, grading and bonus rules unchanged.
+- [x] Tests, all-nine stand-in matrix, typecheck, build and independent review: see the Wave 3 report in Files.
+- [ ] All-nine quality pass (founder-approved to follow Wave 3, before curriculum): not started; waits for the founder's word. Scorecard and shortcomings are in the Wave 3 report.
+- [ ] Founder decisions still open: the Arcade's on-device Mystery Manor is offered to ages 5–6 while the server-graded PLAY Mystery Manor is 7+ (both left as they are); Silly Story Blanks gives three stars for any three accepted words, so it always qualifies for the daily bonus Glow (unchanged).
 - [ ] Not checked: real phones/tablets, real signed-in families, screen readers, read-aloud voices.
 - [ ] Real-drawing acceptance of finishing and continuing (story page, story cover, picture print-ready, book cover, next issue panel) — not run; needs Shea's approval and a cap.
 - [x] Shea reviewed and approved publishing the cover correction.

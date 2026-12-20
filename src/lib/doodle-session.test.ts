@@ -169,7 +169,8 @@ describe('Doodle Duel rounds: grading stays on the server', () => {
     const s = await start(), word = (s.state.doodleWords ?? [])[0]!;
     guess('something else'); let r = await move(s.id, { strokes: line });
     expect(r.state.drawingGuessed).toBe(false);
-    guess(`${word[0]!.toUpperCase()}${word.slice(1)}s`); r = await move(s.id, { strokes: line });
+    // Words that already end in “s” are only capitalised: the existing rule strips one “s” from both sides.
+    guess(`${word[0]!.toUpperCase()}${word.slice(1)}${word.endsWith('s') ? '' : 's'}`); r = await move(s.id, { strokes: line });
     expect(r.state.drawingGuessed).toBe(true);
     expect(row(s.id).score).toBe(2);
   });

@@ -135,14 +135,14 @@ function RulesRun({ mode, level, title, R, stage, left, rules: allRules, setRule
       <div className="min-w-0"><p className="font-display text-lg">{title}</p><p className={cn('text-muted-foreground', R.pictures ? 'font-display text-lg' : 'text-sm')}>{level.goal}</p></div>
       <div className="flex items-center gap-2"><p className="flex items-center gap-1 text-sm font-bold tabular-nums" aria-label={`Time left ${clock(left)}`}><Timer className="size-4" aria-hidden />{clock(left)}</p><Button size="sm" variant="ghost" onClick={onMenu}>Worlds</Button>{onExit && <Button size="sm" variant="ghost" onClick={onExit}>All games</Button>}</div>
     </div>
-    <div className="grid gap-4 md:grid-cols-[1.2fr_1fr]">
-      <div className="maze-playfield relative overflow-hidden rounded-lg border-2 border-border">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+      <div className="maze-playfield relative min-w-0 overflow-hidden rounded-lg border-2 border-border">
         <img src={space} width={1280} height={960} alt="" className="absolute inset-0 size-full object-cover" />
         <Board grid={grid} me={me} bug={mode === 'race' ? bug ?? null : undefined} got={gotGems} stop={stop}
           trail={run ? [grid.start, ...run.me.steps.slice(0, tick).map((s) => s.at)] : []} arrived={won} />
         <p className="absolute left-2 top-2 flex gap-2 rounded-full bg-card/90 px-2 py-0.5 text-sm font-bold">{mode === 'world' && <span>💎 {gotGems.length}/{grid.gems.length}</span>}{level.fuel && <span data-testid="maze-fuel">⛽ {Math.max(0, level.fuel - shown)}</span>}</p>
       </div>
-      <div className="space-y-3">
+      <div className="min-w-0 space-y-3">
         <div className="flex items-start gap-2 rounded-lg bg-card p-3 shadow-sm">
           <Bugley stage={stage} expression={!run ? 'curious' : !done ? 'thinking' : won ? 'celebrating' : 'oops'} glow size={56} />
           <div className="min-w-0 flex-1" aria-live="polite"><p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Rocket brain</p><p className="font-display" data-testid="maze-thought">{thought}</p></div>
@@ -155,9 +155,9 @@ function RulesRun({ mode, level, title, R, stage, left, rules: allRules, setRule
             onChange={(patch) => change(rules.map((x, j) => (j === i ? { ...x, ...patch } : x)))} onMove={(by) => moveRule(i, by)} onRemove={() => change(rules.filter((_, j) => j !== i))} />)}
           {rules.length < maxRules && unused.length > 0 ? <div className="space-y-1.5">
             <p className="text-xs font-bold text-muted-foreground">{R.pictures ? 'Tap to add' : `Tap to add a rule (${rules.length}/${maxRules})`}</p>
-            <div className={cn('grid gap-1.5', R.pictures ? 'grid-cols-3' : 'grid-cols-2')}>{unused.map((c) => <button key={c.if} type="button" aria-label={`Add rule: ${c.title}`} onClick={() => change([...rules, { if: c.if, then: c.then }])}
+            <div className={cn('grid gap-1.5', R.pictures ? 'grid-cols-3' : 'grid-cols-1 min-[380px]:grid-cols-2')}>{unused.map((c) => <button key={c.if} type="button" aria-label={`Add rule: ${c.title}`} onClick={() => change([...rules, { if: c.if, then: c.then }])}
               className={cn('flex items-center gap-2 rounded-lg border-2 border-dashed border-border bg-card text-left text-sm font-bold transition-colors hover:border-primary hover:bg-primary/10', R.pictures ? 'min-h-20 flex-col justify-center p-2 text-center' : 'px-2.5 py-2', suggest === c.if && 'maze-suggest border-solid border-primary')}>
-              <span className="flex items-center gap-1"><SeeIcon cond={c.if} size={R.pictures ? 44 : 30} /><ActIcon act={c.then} className={R.pictures ? 'size-8' : 'size-5'} /></span><span>{R.pictures ? ACT_SHORT[c.then] : c.title}</span>
+              <span className="flex items-center gap-1"><SeeIcon cond={c.if} size={R.pictures ? 44 : 30} /><ActIcon act={c.then} className={R.pictures ? 'size-8' : 'size-5'} /></span><span className="min-w-0">{R.pictures ? ACT_SHORT[c.then] : c.title}</span>
             </button>)}</div>
           </div> : rules.length >= maxRules && !R.pictures ? <p className="text-xs text-muted-foreground">This world allows {maxRules} rule{maxRules > 1 ? 's' : ''}.</p> : null}
         </div>
@@ -232,10 +232,10 @@ function SawPanel({ stop, pictures }: { stop: Stop; pictures: boolean }) {
 
 function RuleCard({ rule, index, R, mark, failing, isFirst, isLast, onChange, onMove, onRemove }: { rule: Rule; index: number; R: MazeRules; mark?: 'skip' | 'fire' | 'unread' | undefined; failing: boolean; isFirst: boolean; isLast: boolean; onChange: (p: Partial<Rule>) => void; onMove: (by: number) => void; onRemove: () => void }) {
   const isTurn = rule.then === 'left' || rule.then === 'right';
-  return <div data-mark={mark ?? 'idle'} className={cn('flex items-center gap-2 rounded-lg border-2 p-2 transition-colors', failing ? 'border-play-coral bg-card' : mark === 'fire' ? 'border-primary bg-primary/15' : 'border-border bg-card', mark === 'unread' && 'opacity-60')}>
+  return <div data-mark={mark ?? 'idle'} className={cn('flex flex-wrap items-center gap-2 rounded-lg border-2 p-2 transition-colors', failing ? 'border-play-coral bg-card' : mark === 'fire' ? 'border-primary bg-card ring-3 ring-primary/40' : 'border-border bg-card', mark === 'unread' && 'opacity-60')}>
     <span className="grid size-7 shrink-0 place-items-center rounded-full bg-muted text-sm font-bold">{mark === 'fire' ? <Check className="size-4" aria-label="fits" /> : mark === 'skip' ? <X className="size-4" aria-label="does not fit" /> : index + 1}</span>
     <span className="flex shrink-0 items-center gap-1"><SeeIcon cond={rule.if} size={R.pictures ? 44 : 34} /><ActIcon act={rule.then} className={R.pictures ? 'size-8' : 'size-5'} /></span>
-    <div className="min-w-0 flex-1">
+    <div className={cn('flex-1', R.pictures ? 'min-w-12' : 'min-w-24')}>
       <p className={cn('font-display leading-tight', R.pictures ? 'text-lg' : 'text-sm')}>{R.pictures ? ACT_SHORT[rule.then] : ACT_TITLE[rule.then]}</p>
       {!R.pictures && <p className="text-xs text-muted-foreground">{COND_WHEN[rule.if]}</p>}
       {R.turnSwitch && isTurn && <div className="mt-1 flex gap-1" role="group" aria-label="Turn which way">
