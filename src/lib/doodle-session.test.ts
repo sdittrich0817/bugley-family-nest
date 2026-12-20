@@ -14,7 +14,7 @@ vi.mock('@tanstack/react-start', () => ({
 vi.mock('./kid-device-auth', () => ({ requireKidOrParentAuth: {} }));
 vi.mock('./parent-device.functions', () => ({ requireParentDevice: {} }));
 const PARENT = '11111111-1111-4111-8111-111111111111', OTHER = '22222222-2222-4222-8222-222222222222', CHILD = '33333333-3333-4333-8333-333333333333';
-const world = vi.hoisted(() => ({ plan: true, band: 'explorers', rows: [] as any[], asked: [] as string[], verdict: null as any, safe: true, rpc: [] as any[], events: [] as any[], guarded: [] as string[], glow: 0, drawings: 0, n: 0 }));
+const world = vi.hoisted(() => ({ plan: true, band: 'explorers', rows: [] as any[], asked: [] as string[], verdict: null as any, safe: true, rpc: [] as any[], events: [] as any[], guarded: [] as string[], glow: 0, drawings: 0, n: 0, saveFail: false }));
 vi.mock('./billing.functions', () => ({ familyHasAccess: async () => world.plan }));
 vi.mock('./studio.server', () => ({
   loadChild: async (_s: unknown, _p: string, id: string) => ({ id, nickname: 'Made-up', age_band: world.band }),
@@ -32,6 +32,7 @@ function from(name: string) {
     if (name === 'studio_events') { if (inserted) world.events.push(inserted); return { data: null, error: null }; }
     if (inserted) { const row = { id: `00000000-0000-4000-8000-${String(++world.n).padStart(12, '0')}`, version: 0, busy: false, score: 0, bonus: 0, finished_at: null, started_at: new Date(Date.now() + world.n).toISOString(), ...inserted }; world.rows.push(row); return { data: [row], error: null }; }
     const found = match();
+    if (patch?.state && world.saveFail) { world.saveFail=false; return {data:null,error:{message:'injected save failure'}}; }
     if (patch) { found.forEach((r) => Object.assign(r, patch)); return { data: found, error: null }; }
     const sorted = desc ? [...found].sort((a, b) => b.started_at.localeCompare(a.started_at)) : found;
     return { data: sorted.slice(0, limit), error: null };
@@ -39,7 +40,7 @@ function from(name: string) {
   const q: any = {
     select: () => q, insert: (v: any) => (inserted = v, q), update: (v: any) => (patch = v, q), eq: (c: string, v: unknown) => (filters.push([c, v]), q), not: () => q,
     order: (_c: string, o?: { ascending?: boolean }) => (desc = o?.ascending === false, q), limit: (n: number) => (limit = n, q),
-    single: async () => { const r = run(); return { data: r.data?.[0] ?? null, error: r.error }; }, maybeSingle: async () => { const r = run(); return { data: r.data?.[0] ?? null, error: r.error }; },
+    single: async () => { const r = run(); return { data: r.data?.[0] ? structuredClone(r.data[0]) : null, error: r.error }; }, maybeSingle: async () => { const r = run(); return { data: r.data?.[0] ? structuredClone(r.data[0]) : null, error: r.error }; },
     then: (ok: (v: unknown) => unknown, bad?: (e: unknown) => unknown) => Promise.resolve(run()).then(ok, bad),
   };
   return q;
@@ -55,7 +56,7 @@ const guess = (name: string, matches = false) => { world.verdict = { guesses: [{
 const row = (id: string) => world.rows.find((r) => r.id === id);
 const targetAsked = () => world.asked.filter((p) => p.startsWith('Target: ')).at(-1)?.replace(/^Target: /, '').split('.')[0];
 
-beforeEach(() => { Object.assign(world, { plan: true, band: 'explorers', rows: [], asked: [], verdict: null, safe: true, rpc: [], events: [], guarded: [], glow: 0, drawings: 0, n: 0 }); });
+beforeEach(() => { Object.assign(world, { plan: true, band: 'explorers', rows: [], asked: [], verdict: null, safe: true, rpc: [], events: [], guarded: [], glow: 0, drawings: 0, n: 0, saveFail: false }); });
 
 describe('Doodle Duel rounds: who picks the words', () => {
   it('the server saves three different words from the child’s own age bank with the round', async () => {
@@ -126,6 +127,34 @@ describe('Doodle Duel rounds: the words stay put', () => {
 });
 
 describe('Doodle Duel rounds: grading stays on the server', () => {
+  it('two simultaneous guesses claim only one move and can never award it twice',async()=>{
+    const s=await start();guess(s.state.doodleWords![0]!);
+    const r=await Promise.allSettled([move(s.id,{strokes:line}),move(s.id,{strokes:line})]);
+    expect(r.filter(x=>x.status==='fulfilled')).toHaveLength(1);
+    expect(r.filter(x=>x.status==='rejected')).toHaveLength(1);
+    expect(row(s.id).score).toBe(3);expect(row(s.id).state.drawGuesses).toBe(1);
+    expect(world.asked.filter(p=>p.startsWith('Target:'))).toHaveLength(1);
+  });
+  it('a failed save releases the move; retry uses the same word and awards just once',async()=>{
+    const s=await start(),words=s.state.doodleWords;guess(words![0]!);world.saveFail=true;
+    await expect(move(s.id,{strokes:line})).rejects.toThrow('Your move couldn’t save.');
+    expect(row(s.id).busy).toBe(false);expect(row(s.id).score).toBe(0);expect(row(s.id).state.drawGuesses).toBeUndefined();
+    await move(s.id,{strokes:line});expect(row(s.id).score).toBe(3);expect(row(s.id).state.doodleWords).toEqual(words);
+    await expect(move(s.id,{strokes:line})).rejects.toThrow('Try the next turn!');expect(row(s.id).score).toBe(3);
+  });
+  it('a provider failure releases the move without changing words or score',async()=>{
+    const s=await start(),words=s.state.doodleWords;world.verdict=null;
+    await expect(move(s.id,{strokes:line})).rejects.toThrow('I couldn’t see that doodle right now.');
+    expect(row(s.id).busy).toBe(false);expect(row(s.id).score).toBe(0);expect(row(s.id).state.doodleWords).toEqual(words);
+    guess(words![0]!);await move(s.id,{strokes:line});expect(row(s.id).score).toBe(3);
+  });
+  it('rejects invalid, oversized, external-image and client-only score inputs before any picture helper',async()=>{
+    const s=await start();
+    for(const x of [{strokes:[{color:0,points:[[-.1,.2],[.3,.4]]}]},{strokes:[{color:7,points:[[.1,.2],[.3,.4]]}]},{strokes:Array.from({length:81},()=>line[0])},{strokes:[{color:0,points:Array.from({length:1001},()=>[.2,.3])}]}])await expect(move(s.id,x)).rejects.toThrow();
+    for(const x of [{image:'https://example.com/picture.png'},{score:99,target:'cat'}])await expect(move(s.id,x)).rejects.toThrow('Try the next turn!');
+    expect(world.asked).toHaveLength(0);expect(row(s.id).score).toBe(0);
+  });
+
   it('scores 3 for a first-try match, 2 for a later one and nothing for a miss', async () => {
     const s = await start(), words = s.state.doodleWords ?? [];
     guess(words[0]!); await move(s.id, { strokes: line });

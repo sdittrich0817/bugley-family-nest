@@ -9,6 +9,22 @@ describe('DoodleCanvas interrupted drawing', () => {
     HTMLCanvasElement.prototype.setPointerCapture = vi.fn();
   });
   afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+  it('draws bounded strokes with keyboard arrows and Space, stopping on Escape or blur', () => {
+    const onChange=vi.fn();render(<DoodleCanvas disabled={false} onChange={onChange}/>);
+    const canvas=screen.getByLabelText('Doodle drawing canvas');
+    expect(canvas).toHaveAttribute('tabindex','0');
+    fireEvent.keyDown(canvas,{key:'ArrowRight'});expect(onChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(canvas,{key:' '});fireEvent.keyDown(canvas,{key:'ArrowDown'});fireEvent.keyDown(canvas,{key:'ArrowRight'});
+    expect(onChange.mock.calls.at(-1)?.[0][0].points).toEqual([[.525,.5],[.525,.525],[.55,.525]]);
+    fireEvent.keyDown(canvas,{key:'Escape'});const n=onChange.mock.calls.length;fireEvent.keyDown(canvas,{key:'ArrowRight'});expect(onChange).toHaveBeenCalledTimes(n);
+    fireEvent.keyDown(canvas,{key:' '});for(let i=0;i<60;i++)fireEvent.keyDown(canvas,{key:'ArrowDown'});
+    expect(onChange.mock.calls.at(-1)?.[0][1].points.at(-1)).toEqual([.5750000000000001,1]);
+    fireEvent.blur(canvas);expect(screen.queryByText('Crayon drawing')).toBeNull();
+  });
+  it('disabled keyboard drawing produces no strokes',()=>{
+    const onChange=vi.fn();render(<DoodleCanvas disabled onChange={onChange}/>);const c=screen.getByLabelText('Doodle drawing canvas');
+    fireEvent.keyDown(c,{key:' '});fireEvent.keyDown(c,{key:'ArrowDown'});expect(onChange).not.toHaveBeenCalled();
+  });
   it.each(['pointerCancel','lostPointerCapture'] as const)('sends visible strokes when %s interrupts a gesture', event => {
     const onChange=vi.fn();
     render(<DoodleCanvas disabled={false} onChange={onChange}/>);

@@ -162,7 +162,15 @@
 - [x] Bugley Guesses: swap turn where the child picks the clue questions (split hint for Explorers, five bare clues for Builders), best count per session, four-minute stop.
 - [x] Readable dark-on-light text on game card surfaces in the Builders theme (all games).
 - [x] 1,103 tests pass; typecheck and production build pass; 208 stand-in browser checks at ages 6/8/11 × 320/390/820/1280. No server, reward, Glow, database or sign-in changes.
-- [ ] Wave 2 candidates (need the founder's word): Doodle Duel always asks for sun, cat, pizza (server-graded path, real AI guess); Memory Meadow (no age sizing, learning used up after two pairs; new bug art would be a paid drawing request); Dragon Catch (camera's opinion never matters to the answer).
+- [x] Wave 2 approved by the founder: Memory Meadow, Dragon Catch and Doodle Duel only; no publication or Wave 3.
+
+## Games 2.0 Wave 2 (preview only)
+- [x] Age-sized Memory Meadow rounds with locally tinted/scaled existing art, meaningful checked lessons, hidden guesses and fresh replay.
+- [x] Dragon Catch age-tuned sightings and near-matches, inspectable classifier clues, checked corrections and next-flight practice.
+- [x] Doodle Duel server-chosen age-banded words saved in existing session state; compatibility and adversarial stand-in tests, keyboard drawing.
+- [x] Complete offline browser matrix: 12/12 runs, 192 grouped checks at ages 6/8/11 × 320/390/820/1280; error/expiry/recovery, keyboard, visuals; separate touch drawing and normal-motion touch checks passed.
+- [x] Full regression 1,173 tests / 108 files; typecheck/build passed. Full Wave 2 review read 24 files; its one low feedback finding fixed and tested. Report/evidence delivered; no provider calls, real Glow, shared schema or publication. Stop for founder; no Wave 3.
+
 - [ ] Founder decisions: Mystery Manor is offered to ages 5–6 in the Arcade although the PLAY rule says 7+; Silly Story Blanks gives three stars for any three words, so it always qualifies for the daily bonus Glow; Cosmic Maze and Mystery Manor have no automatic stop.
 - [ ] Not checked: real phones/tablets, real signed-in families, screen readers, read-aloud voices.
 - [ ] Real-drawing acceptance of finishing and continuing (story page, story cover, picture print-ready, book cover, next issue panel) — not run; needs Shea's approval and a cap.

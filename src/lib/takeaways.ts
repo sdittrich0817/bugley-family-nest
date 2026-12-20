@@ -18,6 +18,6 @@ export type DragonRound = { checked: number; corrections: number; changes?: stri
 
 export function dragonTakeaway({ checked, corrections, changes = [] }: DragonRound): Takeaway {
   if (corrections > 0) return { title: "You caught the camera’s mistakes!", body: `My practice camera guessed wrong ${corrections === 1 ? "once" : `${corrections} times`}, and your checks fixed it.${changes.length ? ` Now ${changes.slice(0, 3).join(", ")}.` : ""} Even a very sure guess can be wrong, and it can still be fooled by something new!` };
-  if (checked > 0) return { title: "You checked Dragon Eye!", body: "You looked for yourself instead of just trusting my practice camera. It needed no fixing this flight, but it can still miss new things." };
+  if (checked > 0) return { title: "You checked Dragon Eye!", body: "You checked some pictures correctly. You did not teach my practice camera any corrections this flight. It can still be fooled, so keep looking for yourself!" };
   return { title: "Dragon Eye is still learning.", body: "Next flight, snap a picture and tell me what you see. When you prove my practice camera wrong, it changes how it counts its clues." };
 }
