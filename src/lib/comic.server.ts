@@ -93,7 +93,7 @@ export async function prepareV3Cover(sb: SupabaseClient<any>, userId: string, ch
   const snaps = (comic.data.castSnapshot ?? []) as import("./comic-continuity").CastSnapshot[];
   const members = [...new Set(comic.data.characterIds)].map((id) => ({ id, name: snaps.find((s) => s.id === id)?.title?.trim() ?? "" })).filter((m) => m.name);
   const plan = intendedCoverCast(childText, members);
-  const live = cm.coverMemoryItems([...cm.priorItems(comic.data.priorMemory), ...cm.liveMemory(cm.readMemory(comic.data.storyMemory), comic.data.pages.flatMap((p) => p.panels))], plan.excluded);
+  const live = cm.coverMemoryItems(cm.liveMemory(cm.readMemory(comic.data.storyMemory), comic.data.pages.flatMap((p) => p.panels)), plan.excluded);
   const memory = cm.memoryPrompt(live, undefined, `${childText} ${comic.title}`, plan.names);
   return { description: cm.coverDescription(childText, memory, plan), castSnapshot: snaps, characterIds: plan.ids, mustShow: plan.mustShow, plan };
 }

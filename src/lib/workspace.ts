@@ -17,8 +17,6 @@ export const workspaceSchema = z.object({
   ideaStart: z.literal(true).optional(),
   ideaStage: z.enum(["idea", "cast"]).optional(),
   ideaVersion: z.number().int().min(0).optional(),
-  // A later chapter or issue of a book: Bugley's "Last time…" reminder, saved so it is still there after a reload.
-  recap: z.string().max(400).optional(),
 });
 export type WorkspaceMeta = z.infer<typeof workspaceSchema>;
 export type OutputKind = "comic" | "story" | "picture";
