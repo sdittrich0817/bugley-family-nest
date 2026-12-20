@@ -153,7 +153,18 @@
 - [x] Continuation atomic saves (founder-approved Dec 20): migration 0049 adds service-only `studio_book_from_creation` and `studio_start_chapter`; 53 rollback-only database checks passed before and after applying; grants, policies, tables and all existing rows verified unchanged.
 - [x] Later comic issues and story chapters open in Create with inherited frozen cast, exact-word story details, saved recap, age-default length with child choice, optional same-look new cast; older books keep the older editor. Mock closure walkthrough at ages 6/8/11 × 320/390/820/1280 (stand-ins only).
 - [ ] Real-drawing acceptance of an Issue 2 (frozen-copy likeness, real refund path, real print preview) waits for separate founder approval of a bounded paid check. True two-session database concurrency is covered by row locks and sequential checks only.
-- [ ] Games 2.0: starts only when the founder says so after the Studio closure report.
+- [x] Games 2.0 started on the founder's word (Dec 20); Studio development closure accepted, its real-drawing/refund/print and live signed-in checks stay release gates.
+
+## Games 2.0 Wave 1 (Dec 20, preview only, not published)
+- [x] Inventory of the nine Arcade/PLAY games (objective, feedback, ages, replay, access, rewards, strengths, gaps) in the Wave 1 report.
+- [x] Ocean Quest: murky water hides what is coming; calibrated pretend sonar; limited lights per age; feedback from the dive's own record.
+- [x] Creature Lab (Teach Bugley): secret guess until the child answers; quiz no longer trains Bugley; mistakes become a limited "teach again" choice with first-try vs second-try score; Builders choose their examples; four-minute stop.
+- [x] Bugley Guesses: swap turn where the child picks the clue questions (split hint for Explorers, five bare clues for Builders), best count per session, four-minute stop.
+- [x] Readable dark-on-light text on game card surfaces in the Builders theme (all games).
+- [x] 1,103 tests pass; typecheck and production build pass; 208 stand-in browser checks at ages 6/8/11 × 320/390/820/1280. No server, reward, Glow, database or sign-in changes.
+- [ ] Wave 2 candidates (need the founder's word): Doodle Duel always asks for sun, cat, pizza (server-graded path, real AI guess); Memory Meadow (no age sizing, learning used up after two pairs; new bug art would be a paid drawing request); Dragon Catch (camera's opinion never matters to the answer).
+- [ ] Founder decisions: Mystery Manor is offered to ages 5–6 in the Arcade although the PLAY rule says 7+; Silly Story Blanks gives three stars for any three words, so it always qualifies for the daily bonus Glow; Cosmic Maze and Mystery Manor have no automatic stop.
+- [ ] Not checked: real phones/tablets, real signed-in families, screen readers, read-aloud voices.
 - [ ] Real-drawing acceptance of finishing and continuing (story page, story cover, picture print-ready, book cover, next issue panel) — not run; needs Shea's approval and a cap.
 - [x] Shea reviewed and approved publishing the cover correction.
 - [x] Cover rule vs. child's words: fixed and published (child's words decide the cover cast).

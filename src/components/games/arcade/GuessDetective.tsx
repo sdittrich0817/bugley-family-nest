@@ -15,13 +15,13 @@ const GRADE: Record<SplitGrade, string> = {
 };
 
 /** Swap roles: Bugley keeps a secret picture and the child chooses the clue questions that narrow it down. */
-export function GuessDetective({ stage, band, random = Math.random, onSwap, onExit }: { stage: Stage; band?: string | undefined; random?: (() => number) | undefined; onSwap: () => void; onExit: () => void }) {
+export function GuessDetective({ stage, band, random = Math.random, best, onSolved, onSwap, onExit }: { stage: Stage; band?: string | undefined; random?: (() => number) | undefined; best: number | null; onSolved: (count: number) => void; onSwap: () => void; onExit: () => void }) {
   const rules = detectiveRules(band);
   const fresh = () => { const secret = THINGS[Math.floor(random() * THINGS.length)] ?? THINGS[0]!; return { secret, offer: offerQuestions(THINGS, [], rules.choices, random) }; };
   const [round, setRound] = useState(fresh);
   const [pool, setPool] = useState<Thing[]>(THINGS), [asked, setAsked] = useState<string[]>([]), [trail, setTrail] = useState<Clue[]>([]);
   const [count, setCount] = useState(0), [note, setNote] = useState(''), [phase, setPhase] = useState<'ask' | 'solved' | 'break'>('ask');
-  const [best, setBest] = useState<number | null>(null), [started, setStarted] = useState(() => Date.now());
+  const [started, setStarted] = useState(() => Date.now());
   const [offer, setOffer] = useState<Question[]>(round.offer);
   useScrollTopOn(`detective-${phase}`);
   useEffect(() => {
@@ -38,7 +38,7 @@ export function GuessDetective({ stage, band, random = Math.random, onSwap, onEx
     setNote(`${yes ? 'Yes!' : 'No!'} ${pool.length - next.length} crossed out, ${next.length} left. ${next.length === 1 ? 'Only one picture fits. Tap it!' : GRADE[grade]}`);
   }
   function guess(t: Thing) {
-    if (t === round.secret) { setBest(b => (b === null ? count : Math.min(b, count))); setPhase('solved'); return; }
+    if (t === round.secret) { onSolved(count); setPhase('solved'); return; }
     setPool(p => p.filter(x => x !== t)); setCount(c => c + 1);
     setOffer(offerQuestions(pool.filter(x => x !== t), asked, rules.choices, random));
     setNote(`Not the ${t.name}! That guess counted as a question. Clues can cross out lots of pictures at once.`);

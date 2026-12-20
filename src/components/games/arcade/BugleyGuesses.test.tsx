@@ -62,6 +62,14 @@ describe('Bugley Guesses detective turn', () => {
     fireEvent.click(screen.getByRole('button',{name:/Swap: Bugley guesses/}));
     expect(screen.getByRole('button',{name:/I’ve got my secret/})).toBeTruthy();
     fireEvent.click(screen.getByRole('button',{name:/I’ll be the detective!/}));
+    // The best count survives swapping away and back.
+    fireEvent.click(screen.getByRole('button',{name:'Guess owl'}));
+    expect(screen.getByText(/Your best: 0 questions/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button',{name:/Bugley guesses/}));
+    fireEvent.click(screen.getByRole('button',{name:/I’ll be the detective!/}));
+    fireEvent.click(screen.getByRole('button',{name:'Guess cat'}));
+    fireEvent.click(screen.getByRole('button',{name:'Guess owl'}));
+    expect(screen.getByText(/Your best: 0 questions/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button',{name:'All games'}));
     expect(exit).toHaveBeenCalledOnce();
   });

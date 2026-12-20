@@ -33,6 +33,10 @@ describe('Ocean Quest', () => {
     expect(screen.getByLabelText('2 lights left')).toBeTruthy();
     fireEvent.keyDown(window, { key: 'l' });
     expect(screen.getByLabelText('2 lights left')).toBeTruthy();
+    act(() => { vi.advanceTimersByTime(oceanRules('explorers', DIVES[1]!).ms + 200); });
+    // Space is the light even when the Up button was tapped last.
+    const up = screen.getByRole('button', { name: 'Up' }); up.focus(); fireEvent.keyDown(up, { key: ' ' });
+    expect(screen.getByLabelText('1 lights left')).toBeTruthy();
     finish('explorers');
     fireEvent.click(screen.getByRole('button', { name: 'All games' }));
     expect(exit).toHaveBeenCalledOnce();

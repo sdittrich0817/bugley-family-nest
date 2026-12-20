@@ -62,8 +62,8 @@ function DiveRun({ dive, stage, rules, random, onDone }: { dive: Dive; stage: St
     const key = (e: KeyboardEvent) => {
       if (e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
       if (e.key === 'ArrowDown') { e.preventDefault(); move(1); }
-      // Space on a focused button already presses that button.
-      if (e.key === 'l' || e.key === 'L' || (e.key === ' ' && !(e.target as HTMLElement | null)?.closest?.('button'))) { e.preventDefault(); shine(); }
+      // Space is always the light. On the light button itself the button's own press does it, so it is not used twice.
+      if (e.key === 'l' || e.key === 'L' || (e.key === ' ' && !(e.target as HTMLElement | null)?.closest?.('[data-shine]'))) { e.preventDefault(); shine(); }
     };
     window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -116,7 +116,7 @@ function DiveRun({ dive, stage, rules, random, onDone }: { dive: Dive; stage: St
       <div className="flex flex-col gap-2"><Button size="lg" variant="outline" aria-label="Up" onClick={() => move(-1)}><ArrowUp /></Button><Button size="lg" variant="outline" aria-label="Down" onClick={() => move(1)}><ArrowDown /></Button></div>
       <div className="flex min-w-0 items-center gap-2 rounded-lg bg-card p-3"><Bugley stage={stage} expression={showSonar && !sure ? 'thinking' : 'curious'} size={56} className="shrink-0" />
         <p className="min-w-0 text-sm sm:text-base" aria-live="polite">{line}</p></div>
-      {murky && <Button size="lg" className="col-span-2 min-h-14 sm:col-span-1" disabled={lit || lamps <= 0} onClick={shine}><Flashlight />{lamps > 0 ? `Shine my light · ${lamps} left` : 'No light left'}</Button>}
+      {murky && <Button size="lg" data-shine className="col-span-2 min-h-14 sm:col-span-1" disabled={lit || lamps <= 0} onClick={shine}><Flashlight />{lamps > 0 ? `Shine my light · ${lamps} left` : 'No light left'}</Button>}
     </div>
   </div>;
 }

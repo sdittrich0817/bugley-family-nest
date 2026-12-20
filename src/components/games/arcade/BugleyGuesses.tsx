@@ -11,7 +11,7 @@ import garden from '@/assets/games/world-guesses.jpg';
 type Phase = 'pick' | 'ask' | 'guess' | 'reveal' | 'done';
 type Stage = NonNullable<React.ComponentProps<typeof Bugley>['stage']>;
 export function BugleyGuesses({ stage, band, random, onExit }: { stage: Stage; band?: string | undefined; random?: (() => number) | undefined; onExit: () => void }) {
-  const [phase, setPhase] = useState<Phase>('pick'), [swapped, setSwapped] = useState(false);
+  const [phase, setPhase] = useState<Phase>('pick'), [swapped, setSwapped] = useState(false), [best, setBest] = useState<number | null>(null); // best detective count, this visit only
   const [pool, setPool] = useState(THINGS);
   const [history, setHistory] = useState<ClueAnswer[]>([]);
   const [previous, setPrevious] = useState<Thing[]>([]);
@@ -57,7 +57,7 @@ export function BugleyGuesses({ stage, band, random, onExit }: { stage: Stage; b
       <div className="guess-title absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-4"><div><p className="text-xs font-bold">THE GUESSING GARDEN</p><h2 className="mt-1 text-3xl">Bugley Guesses</h2></div><div className="shrink-0 arcade-bob"><Bugley size={112} stage={stage} expression={phase==='done' && correct ? 'celebrating' : 'curious'} glow /></div></div>
     </section>
     <ol className="flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm font-bold">{(swapped?['Bugley keeps a secret','You pick the clues','Find the picture']:['Keep a secret','Give me clues','Check my guess']).map((step,i)=><li key={step} className={cn('flex items-center gap-2', (swapped?1:phase==='pick'?0:phase==='ask'?1:2)===i?'':'opacity-60')}><span className="grid size-7 place-items-center rounded-full bg-primary text-primary-foreground">{i+1}</span>{step}</li>)}</ol>
-    {swapped ? <GuessDetective stage={stage} band={band} random={random} onSwap={()=>{reset();setSwapped(false);}} onExit={onExit}/> : <>
+    {swapped ? <GuessDetective stage={stage} band={band} random={random} best={best} onSolved={n=>setBest(b=>b===null?n:Math.min(b,n))} onSwap={()=>{reset();setSwapped(false);}} onExit={onExit}/> : <>
     <div className="flex items-center gap-3" aria-live="polite"><Brain className="hidden size-8 shrink-0 text-leaf-foreground sm:block"/><p className="flex-1 font-display text-xl leading-snug">{line}</p><Button size="icon" variant="outline" aria-label="Hear Bugley" title="Hear Bugley" onClick={speak}><Volume2/></Button></div>
     {phase==='pick' && <><Tiles/><div className="flex justify-center"><Button size="lg" className="min-h-14 whitespace-normal text-lg" onClick={()=>{setStarted(Date.now());setPhase('ask');}}><Sparkles/>I’ve got my secret!</Button></div><div className="flex flex-wrap items-center justify-center gap-3 border-t border-border pt-4"><p className="font-bold">Or swap places: Bugley keeps the secret and YOU ask the clues.</p><Button size="lg" variant="outline" className="min-h-14 whitespace-normal" onClick={()=>setSwapped(true)}><Repeat/>I’ll be the detective!</Button></div></>}
     {phase==='ask' && q && <>
