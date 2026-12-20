@@ -6,7 +6,10 @@ export type Cond = 'ahead' | 'right' | 'left' | 'always';
 export type Act = 'forward' | 'right' | 'left' | 'back';
 export type Rule = { if: Cond; then: Act };
 export type Grid = { w: number; h: number; walls: boolean[]; start: number; portal: number; gems: number[] };
-export type RulesLevel = { name: string; goal: string; tip: string; grid: Grid; maxRules: number; parRules: number; reference: Rule[] };
+export type RulesLevel = { name: string; goal: string; tip: string; grid: Grid; maxRules: number; parRules: number; reference: Rule[]; fuel?: number };
+export type MazeBand = 'sprouts' | 'explorers' | 'builders';
+/** One sitting of Cosmic Maze stops after four minutes. */
+export const MAZE_ROUND_MS = 240_000;
 
 export const COND_LABEL: Record<Cond, string> = { ahead: 'path ahead', right: 'path on my right', left: 'path on my left', always: 'anything else' };
 export const ACT_LABEL: Record<Act, string> = { forward: 'go forward', right: 'turn right & go', left: 'turn left & go', back: 'turn around' };
@@ -101,3 +104,108 @@ export const OUTCOME_LINE: Record<Exclude<Outcome, 'portal'>, string> = {
   loop: 'I’m going in circles! My rules keep sending me back to the same place.',
   tired: 'I flew a very long way and never found the portal. Try different rules!',
 };
+
+
+// ---------- age bands ----------
+export type MazeRules = { conds: Cond[]; reorder: boolean; turnSwitch: boolean; race: boolean; stepMs: number; pictures: boolean; ways: boolean };
+/** What each age band gets: Sprouts place picture rules on bending paths; older children order rules, hit dead ends and compare ways. */
+export function mazeRules(band: MazeBand): MazeRules {
+  if (band === 'sprouts') return { conds: ['ahead', 'right', 'left'], reorder: false, turnSwitch: false, race: false, stepMs: 520, pictures: true, ways: false };
+  return { conds: ['ahead', 'right', 'left', 'always'], reorder: true, turnSwitch: true, race: true, stepMs: band === 'explorers' ? 380 : 300, pictures: false, ways: true };
+}
+
+const AHEAD: Rule = { if: 'ahead', then: 'forward' }, TURN_R: Rule = { if: 'right', then: 'right' }, TURN_L: Rule = { if: 'left', then: 'left' };
+const NAMES = RULE_LEVELS.map((l) => l.name);
+const g = (rows: string[]) => parseGrid(rows);
+/** Sprouts: winding paths with no forks or dead ends, so rule order never matters and every stop is one missing picture. */
+const SPROUT_LEVELS: RulesLevel[] = [
+  { goal: 'Fly to the portal!', tip: 'Tap the “go” picture.', maxRules: 1, parRules: 1, reference: [AHEAD], grid: RULE_LEVELS[0]!.grid },
+  { goal: 'The path bends.', tip: 'Look where the rocket stopped. Which way is the path?', maxRules: 2, parRules: 2, reference: [AHEAD, TURN_R], grid: RULE_LEVELS[1]!.grid },
+  { goal: 'It bends two ways!', tip: 'One picture for each way the path turns.', maxRules: 3, parRules: 3, reference: [AHEAD, TURN_R, TURN_L], grid: RULE_LEVELS[2]!.grid },
+  { goal: 'A zigzag path.', tip: 'Watch which picture lights up at each bend.', maxRules: 3, parRules: 3, reference: [AHEAD, TURN_R, TURN_L],
+    grid: g(['#########', '#S.*#####', '###.#####', '###..*.##', '######.##', '######P##', '#########']) },
+  { goal: 'Round and round!', tip: 'This path only bends one way. Do you need every picture?', maxRules: 3, parRules: 2, reference: [AHEAD, TURN_R],
+    grid: g(['#########', '#S.....##', '######.##', '##.*P#.##', '##.###.##', '##..*..##', '#########']) },
+  { goal: 'The long snake path.', tip: 'Same three pictures, a much longer trip.', maxRules: 3, parRules: 3, reference: [AHEAD, TURN_R, TURN_L],
+    grid: g(['#########', '#S..*..##', '######.##', '##.....##', '##.######', '##..*.P##', '#########']) },
+].map((l, i) => ({ ...l, name: NAMES[i]! }));
+
+/** Fuel mazes: both wall-hugging plans reach the portal, but only the named one gets there before the fuel runs out. */
+function fuelMaze(cw: number, ch: number, winner: 'left' | 'right', from: number): { grid: Grid; fuel: number } {
+  for (let seed = from; seed < from + 4000; seed++) {
+    const grid = gridFromSeed(cw, ch, seed * 13, 2), r = runRules(grid, RIGHT_HAND), l = runRules(grid, BUGLEY_RULES);
+    if (r.result !== 'portal' || l.result !== 'portal') continue;
+    const [win, lose] = winner === 'left' ? [l, r] : [r, l];
+    if (lose.steps.length - win.steps.length >= 8 && win.gems.length === grid.gems.length) return { grid, fuel: win.steps.length + 3 };
+  }
+  throw new Error('No fuel maze found');
+}
+const BUILDER_LEVELS: RulesLevel[] = (() => {
+  const a = fuelMaze(5, 5, 'left', 1), b = fuelMaze(6, 5, 'right', 1);
+  return [
+    { ...RULE_LEVELS[2]!, goal: 'The path bends both ways. Give the rocket a rule for each case.' },
+    { ...RULE_LEVELS[3]! },
+    { ...RULE_LEVELS[4]! },
+    { ...RULE_LEVELS[5]!, goal: 'A bigger maze. Do the same rules still work here?', tip: 'Rules that hug one wall work in mazes they have never seen. Step through to watch why.' },
+    { name: '', goal: `Only ${a.fuel} steps of fuel. Rules that worked before may be too slow here.`, tip: 'Hugging the right wall wanders into long dead ends in this maze. What if a different turn is checked first?', maxRules: 4, parRules: 4, reference: BUGLEY_RULES, ...a },
+    { name: '', goal: `Only ${b.fuel} steps of fuel, and a new maze. Test your rules before you trust them.`, tip: 'The plan that saved fuel last time wastes it here. Compare the ways you have tried.', maxRules: 4, parRules: 4, reference: RIGHT_HAND, ...b },
+  ].map((l, i) => ({ ...l, name: NAMES[i]! }));
+})();
+export function mazeLevels(band: MazeBand): RulesLevel[] { return band === 'sprouts' ? SPROUT_LEVELS : band === 'builders' ? BUILDER_LEVELS : RULE_LEVELS; }
+/** Runs a level's rules with its fuel limit, if it has one. */
+export const runLevel = (level: Pick<RulesLevel, 'grid' | 'fuel'>, rules: Rule[]) => runRules(level.grid, rules, level.fuel ?? 300);
+
+// ---------- visible debugging ----------
+export type Sight = { ahead: boolean; right: boolean; left: boolean };
+export const sight = (grid: Grid, p: Pose): Sight => ({ ahead: sees(grid, p, 'ahead'), right: sees(grid, p, 'right'), left: sees(grid, p, 'left') });
+/** Where the rocket is after `tick` steps (0 = the start square). */
+export function poseAt(grid: Grid, run: RunResult, tick: number): Pose {
+  const s = run.steps[Math.min(tick, run.steps.length) - 1];
+  return s ? { at: s.at, dir: s.dir } : { at: grid.start, dir: 'E' };
+}
+/** How the rocket reads its list at one spot: rules above the first fit are skipped, the first fit fires, the rest are never read. */
+export function ruleChecks(grid: Grid, rules: Rule[], p: Pose): ('skip' | 'fire' | 'unread')[] {
+  const hit = rules.findIndex((r) => sees(grid, p, r.if));
+  return rules.map((_, i) => (hit < 0 || i < hit ? 'skip' : i === hit ? 'fire' : 'unread'));
+}
+/** The square next to the rocket in a direction it can sense, or -1 off the board. Used to mark what it saw. */
+export function neighbour(grid: Grid, p: Pose, c: 'ahead' | 'right' | 'left'): number {
+  const d = c === 'ahead' ? p.dir : turn(p.dir, c === 'right' ? 1 : -1), x = (p.at % grid.w) + STEP[d][0], y = Math.floor(p.at / grid.w) + STEP[d][1];
+  return x >= 0 && y >= 0 && x < grid.w && y < grid.h ? y * grid.w + x : -1;
+}
+export type Stop = { kind: Exclude<Outcome, 'portal'>; pose: Pose; sight: Sight; rule?: number; missing?: Cond; line: string; short: string };
+const SEES: Record<Cond, string> = { ahead: 'a path ahead', right: 'a path on my right', left: 'a path on my left', always: 'walls ahead, left and right' };
+/** Why a run did not reach the portal, taken only from the run itself: the spot, what the rocket could see there, and the rule involved. */
+export function explainStop(level: Pick<RulesLevel, 'grid' | 'fuel'>, rules: Rule[], run: RunResult): Stop | null {
+  if (run.result === 'portal') return null;
+  const grid = level.grid, n = run.steps.length;
+  if (run.result === 'bonk') {
+    const pose = poseAt(grid, run, n - 1), rule = run.steps[n - 1]!.rule, r = rules[rule]!;
+    return { kind: 'bonk', pose, sight: sight(grid, pose), rule, line: `Rule ${rule + 1} fit because I saw ${SEES[r.if]}. It told me to ${ACT_LABEL[r.then]}, and that way is a wall.`, short: 'Bonk! That way is a wall.' };
+  }
+  const pose = poseAt(grid, run, n), s = sight(grid, pose);
+  if (run.result === 'stuck') {
+    const missing: Cond = s.ahead ? 'ahead' : s.right ? 'right' : s.left ? 'left' : 'always';
+    return { kind: 'stuck', pose, sight: s, missing, line: `I stopped here. I can see ${SEES[missing]}, but none of my rules says what to do then.`, short: 'No picture fits here!' };
+  }
+  if (run.result === 'loop') return { kind: 'loop', pose, sight: s, line: 'I came back to a spot I had already visited, facing the same way. My rules would repeat forever.', short: 'Round and round!' };
+  return { kind: 'tired', pose, sight: s, line: level.fuel ? `Out of fuel after ${n} steps, before the portal. These rules take a longer way round.` : OUTCOME_LINE.tired, short: 'Out of fuel!' };
+}
+
+// ---------- ways and the finish note ----------
+export const wayKey = (rules: Rule[]) => rules.map((r) => `${r.if}>${r.then}`).join('|');
+export type Way = { key: string; rules: number; steps: number; gems: number };
+/** Adds a winning rule set to the list of ways found for a world; the same rules again are not a new way. */
+export function addWay(ways: Way[], rules: Rule[], run: RunResult): Way[] {
+  const key = wayKey(rules);
+  return run.result !== 'portal' || ways.some((w) => w.key === key) ? ways : [...ways, { key, rules: rules.length, steps: run.steps.length, gems: run.gems.length }];
+}
+export type MazeVisit = { runs: number; solved: number; fixes: number; ways: number };
+/** The finish note only says what this visit recorded. The rocket is a rule-follower, not AI. */
+export function mazeTakeaway({ runs, solved, fixes, ways }: MazeVisit): { title: string; body: string } {
+  if (!runs) return { title: 'The rocket is waiting!', body: 'Next time, give it a rule and press Go. It will do exactly what the rule says.' };
+  if (!solved) return { title: 'Not at the portal yet.', body: 'The rocket did exactly what your rules said each time. Next time, look at where it stopped and what it could see there.' };
+  const fixed = fixes ? ` ${fixes === 1 ? 'Once' : `${fixes} times`} your rules stopped short, you changed them, and then they worked. That is debugging.` : '';
+  const other = ways > solved ? ' You also found more than one set of rules for the same world.' : '';
+  return { title: solved === 1 ? 'Portal reached!' : `${solved} portals reached!`, body: `The rocket only follows rules. It never guesses.${fixed}${other}` };
+}

@@ -19,11 +19,11 @@ export const ARCADE_GAMES: ArcadeGame[] = [
   { id: 'ocean_quest', name: 'Ocean Quest', line: 'Dive into dark water. Trust Bugley’s sonar, or shine your light to check?', categories: ['action', 'ai'], engine: 'ocean', controls: 'Tap the sea or ↑ ↓ to steer; L or Space for your light' },
   { id: 'dragon_catch', name: 'Dragon Catch', line: 'Fly through Dragon Valley. Is it REALLY a dragon? Catch the camera’s mistakes!', categories: ['action', 'explore', 'ai'], engine: 'dragon', controls: '↑ ↓ to fly, Space to snap a photo' },
   { id: 'creature_lab_v2', name: 'Creature Lab', line: 'Teach Bugley your picks, test him, then fix his mistakes!', categories: ['creativity', 'explore'], engine: 'creatures', controls: 'Tap to choose' },
-  { id: 'cosmic_maze', name: 'Cosmic Maze', line: 'Program your rocket with if-then rules, then race Bugley!', categories: ['puzzles', 'explore'], engine: 'maze', controls: 'Build rules, then press Go' },
-  { id: 'mystery_manor', name: 'Mystery Manor', line: 'A know-it-all robot is always sure. Check the clues and catch its mistakes!', categories: ['ai', 'puzzles'], engine: 'manor', controls: 'Tap clues, then decide' },
+  { id: 'cosmic_maze', name: 'Cosmic Maze', line: 'Give your rocket rules, watch where they go wrong, and fix them!', categories: ['puzzles', 'explore'], engine: 'maze', controls: 'Tap rule pictures, then Go. Tab and Enter work too' },
+  { id: 'mystery_manor', name: 'Mystery Manor', line: 'A know-it-all robot sounds so sure. Test the clues before you believe it!', categories: ['ai', 'puzzles'], engine: 'manor', controls: 'Tap clues to look, tap again to test, then decide' },
   { id: 'bugley_guesses', name: 'Bugley Guesses', line: 'Keep a secret from Bugley, then swap and be the clue detective!', categories: ['ai'], engine: 'guesses', controls: 'Answer clues, then pick your own' },
   { id: 'doodle_duel', name: 'Doodle Duel', line: 'New secret words every round. Can a real AI helper guess your drawing?', categories: ['ai', 'creativity'], engine: 'play', controls: 'Draw with finger or mouse' },
-  { id: 'story_blanks', name: 'Silly Story Blanks', line: 'Surprise Bugley’s word guesses. Make a laugh-out-loud story!', categories: ['ai', 'creativity'], engine: 'play', controls: 'Tap or type' },
+  { id: 'story_blanks', name: 'Silly Story Blanks', line: 'New sentences every round. Keep Bugley’s likely word, or surprise him!', categories: ['ai', 'creativity'], engine: 'play', controls: 'Tap or type' },
 ];
 export const FEATURED: ArcadeId = 'dragon_catch';
 

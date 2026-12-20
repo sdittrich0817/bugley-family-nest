@@ -7,7 +7,7 @@ import { BLANKS, comboKey, DOODLE_TURNS, doodlePoints, doodleTarget, initialPlay
 import { drawDoodleWords, savedDoodleWords } from './doodle-words';
 import { caseSchema, dashSchema, defaultDash, firstGuess, SECRETS } from './play-extra';
 import { STARTER_CREATURES, STARTER_STICKERS } from './stickers';
-import { acceptStoryWord, storyWorld } from './story-blanks';
+import { acceptStoryWord, drawStoryPicks, savedStoryPicks, storyWorld } from './story-blanks';
 const id = z.string().uuid();
 const environment = z.enum(['sandbox','live']);
 const admin = async () => (await import('@/integrations/supabase/client.server')).supabaseAdmin;
@@ -55,6 +55,11 @@ export const startPlay=createServerFn({method:'POST'}).middleware([requireKidOrP
    const seen=(recent??[]).flatMap((r:{state:unknown})=>savedDoodleWords((r.state as {doodleWords?:unknown}|null)?.doodleWords,DOODLE_TURNS)??[]);
    state.doodleWords=drawDoodleWords(kid.age_band as any,seen);
   }
+  if(data.game==='story_blanks'){
+   // The server alone chooses which sentences this round uses and saves them with the round; the child still picks the world and every word.
+   const {data:recent}=await a.from('play_sessions').select('state').eq('parent_id',context.userId).eq('child_id',kid.id).eq('game','story_blanks').order('started_at',{ascending:false}).limit(3);
+   state.storyPicks=drawStoryPicks((recent??[]).flatMap((r:{state:unknown})=>{const p=savedStoryPicks((r.state as {storyPicks?:unknown}|null)?.storyPicks);return p?[p]:[];}));
+  }
   if(data.game==='bugley_guesses'){state.guess=firstGuess();hidden['secret']=SECRETS[Math.floor(Math.random()*SECRETS.length)];}
   if(data.game==='mystery_manor'){const {data:cases}=await a.from('manor_cases').select('content').eq('active',true).limit(100);const row=cases?.[Math.floor(Math.random()*(cases?.length??0))];if(!row)throw new Error('New mysteries are coming soon. Pick another game!');const c=caseSchema.parse(row.content);state.manor={title:c.title,intro:c.intro,rooms:c.rooms};state.visited=[];hidden['case']=c;}
   if(data.game==='glow_dash'){
@@ -101,7 +106,7 @@ export const playMove=createServerFn({method:'POST'}).middleware([requireKidOrPa
         const {error}=await a.from('bugdex').upsert({child_id:kid.id,parent_id:context.userId,sticker_key:s.key},{onConflict:'child_id,sticker_key',ignoreDuplicates:true});if(error)throw new Error('Your creature couldn’t join the Bugdex.');state={...state,stickerKey:s.key,name:s.name,power:s.power,rare:s.rare,feedback:`Meet ${s.name}!`,solved:true};score+=s.rare?3:2;
       }else if(r.game==='story_blanks') {
         if(!state.storyWorld)throw new Error('Pick your story first.');
-        const next=acceptStoryWord(storyWorld(state.storyWorld),state.words,data.text);
+        const next=acceptStoryWord(storyWorld(state.storyWorld,state.storyPicks),state.words,data.text);
         state={...state,...next,feedback:'Your word is in the story!',solved:true};score+=1;
       }else {const word=doodleTarget(state);const correct=normalizeWord(data.text)===word;state={...state,feedback:correct?'You guessed it!':`It was a ${word}!`,solved:correct};if(correct)score+=2;}
       state={...state,moves:state.moves+1};

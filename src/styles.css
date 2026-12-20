@@ -886,3 +886,23 @@
 @keyframes quest-pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--glow) 70%, transparent); } 50% { box-shadow: 0 0 0 12px color-mix(in oklab, var(--glow) 0%, transparent); } }
 .quest-pulse { animation: quest-pulse 1.8s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .quest-pulse { animation: none; } }
+/* Cosmic Maze: where a run stopped, and the rule picture that would fit there */
+@keyframes maze-stop-ring { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+.maze-stop-ring { animation: maze-stop-ring 1.1s ease-in-out infinite; }
+@keyframes maze-suggest { 0%,100% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--primary) 70%, transparent); } 50% { box-shadow: 0 0 0 6px color-mix(in oklab, var(--primary) 0%, transparent); } }
+.maze-suggest { animation: maze-suggest 1.2s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) { .maze-stop-ring, .maze-suggest { animation: none; } }
+/* Mystery Manor: testable clues and the fits / does-not-fit stamp */
+@keyframes manor-stamp { 0% { transform: scale(2.2) rotate(-18deg); opacity: 0; } 60% { transform: scale(0.9) rotate(4deg); opacity: 1; } 100% { transform: scale(1) rotate(0); } }
+.manor-stamp { animation: manor-stamp 0.35s ease-out both; }
+.manor-clue-ready { box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 45%, transparent); }
+.manor-clue-ready:hover { transform: translateY(-2px); }
+@keyframes manor-robot-oops { 0%,100% { transform: rotate(0); } 25% { transform: rotate(-7deg); } 75% { transform: rotate(7deg); } }
+.manor-robot-oops { animation: manor-robot-oops 0.5s ease-in-out 2; transform-origin: 50% 90%; }
+@media (prefers-reduced-motion: reduce) { .manor-stamp, .manor-robot-oops { animation: none; } .manor-clue-ready:hover { transform: none; } }
+/* Silly Story Blanks: comparison cards arrive one after another; larger type for the youngest */
+.story-compare-card { animation: step-enter 0.35s ease-out both; }
+.story-compare-card:nth-child(2) { animation-delay: 0.12s; }
+.story-compare-card:nth-child(3) { animation-delay: 0.24s; }
+.story-young .story-paper { font-size: 1.7rem; }
+@media (prefers-reduced-motion: reduce) { .story-compare-card { animation: none; } }

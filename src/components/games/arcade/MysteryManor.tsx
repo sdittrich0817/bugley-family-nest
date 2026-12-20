@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, BookOpen, CalendarCheck, Pencil, RotateCcw, Search, Star, Volume2 } from 'lucide-react';
+import { ArrowLeft, BookOpen, CalendarCheck, Check, Pencil, RotateCcw, Search, Star, Timer, Volume2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Bugley } from '@/components/brand/Bugley';
 import {
-  CASES_PER_GAME, CLUES, LEVELS, ROOMS, SUSPECTS, TAG_LABEL,
-  addNotebookEntry, dailyCase, isWin, judge, levelOpen, makeGame, makeKidCase, manorStars,
-  readNotebook, seeded, hashKey, todayKey, unlockedCount,
-  type Case, type Level, type NotebookEntry, type SuspectId, type Tag, type Verdict,
+  CLUES, LEVELS, MANOR_ROUND_MS, ROOMS, SUSPECTS, TAG_LABEL,
+  addNotebookEntry, dailyCase, fitsClue, isWin, judge, levelOpen, makeGame, makeKidCase, manorRules, manorStars, manorTakeaway,
+  readNotebook, seeded, hashKey, sureWord, todayKey, unlockedCount,
+  type Case, type CaseRecord, type Level, type ManorBand, type NotebookEntry, type SuspectId, type Tag, type Verdict,
 } from '@/lib/manor-cases';
 
 const KEY = 'bugley-manor-wins';
@@ -24,24 +24,32 @@ function speak(text: string) {
   u.rate = 0.95; u.pitch = 1.2; window.speechSynthesis.speak(u);
 }
 
-function Robot({ wrong }: { wrong?: boolean }) {
-  return <svg viewBox="0 0 80 90" className={cn('size-20 shrink-0', wrong ? 'animate-pulse' : 'arcade-bob')} aria-hidden>
+const clock = (ms: number) => { const t = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+
+/** The robot wears its sureness on its chest: a number for readers, three lights for the youngest. */
+function Robot({ wrong, sure = 100, percent = true }: { wrong?: boolean; sure?: number; percent?: boolean }) {
+  const lights = sure >= 95 ? 3 : sure >= 80 ? 2 : 1;
+  return <svg viewBox="0 0 80 90" className={cn('size-20 shrink-0', wrong ? 'manor-robot-oops' : 'arcade-bob')} role="img" aria-label={`The robot says it is ${percent ? `${sure}% sure` : sureWord(sure).toLowerCase()}`}>
     <line x1="40" y1="4" x2="40" y2="16" className="stroke-foreground" strokeWidth="3" /><circle cx="40" cy="5" r="4" className="fill-play-coral" />
     <rect x="12" y="16" width="56" height="40" rx="12" className="fill-muted stroke-foreground" strokeWidth="3" />
     <circle cx="29" cy="34" r="6" className="fill-primary" /><circle cx="51" cy="34" r="6" className="fill-primary" />
     <path d={wrong ? 'M28 48 Q40 42 52 48' : 'M28 45 Q40 52 52 45'} className="fill-none stroke-foreground" strokeWidth="3" strokeLinecap="round" />
     <rect x="20" y="58" width="40" height="26" rx="8" className="fill-muted stroke-foreground" strokeWidth="3" />
-    <text x="40" y="76" textAnchor="middle" fontSize="11" fontWeight="800" className="fill-foreground">100%</text>
+    {percent ? <text x="40" y="76" textAnchor="middle" fontSize="11" fontWeight="800" className="fill-foreground">{sure}%</text>
+      : [0, 1, 2].map((k) => <circle key={k} cx={29 + k * 11} cy={71} r={4} className={k < lights ? 'fill-play-coral stroke-foreground' : 'fill-card stroke-foreground'} strokeWidth="1.5" />)}
   </svg>;
 }
 
 type Mode = 'menu' | 'play' | 'daily' | 'make' | 'notebook';
 
 /** Catch the Sneaky Robot: a know-it-all robot is always "100% sure". Kids check clues and catch its mistakes. */
-export function MysteryManor({ stage, onExit, onWin }: { stage: Stage; onExit?: (() => void) | undefined; onWin: (stars: number) => void }) {
+export function MysteryManor({ stage, band = 'explorers', onExit, onWin }: { stage: Stage; band?: ManorBand | undefined; onExit?: (() => void) | undefined; onWin: (stars: number) => void }) {
+  const R = manorRules(band);
   const [mode, setMode] = useState<Mode>('menu');
   const [wins, setWins] = useState(0), [level, setLevel] = useState<Level>('rookie');
-  const [cases, setCases] = useState<Case[]>(() => makeGame('rookie', 0));
+  const [cases, setCases] = useState<Case[]>(() => makeGame('rookie', 0, Math.random, band));
+  const [tested, setTested] = useState<number[]>([]), [records, setRecords] = useState<CaseRecord[]>([]);
+  const [started, setStarted] = useState<number | null>(null), [now, setNow] = useState(() => Date.now()), [timeUp, setTimeUp] = useState(false);
   const [i, setI] = useState(0), [seen, setSeen] = useState<number[]>([]);
   const [doubt, setDoubt] = useState(false), [verdict, setVerdict] = useState<Verdict | null>(null);
   const [score, setScore] = useState(0), [done, setDone] = useState(false), [newFriend, setNewFriend] = useState<SuspectId | null>(null);
@@ -57,6 +65,16 @@ export function MysteryManor({ stage, onExit, onWin }: { stage: Stage; onExit?: 
     setDailyDone(readNotebook(localStorage).some((e) => e.daily && e.date === todayKey()));
   }, []);
 
+  // One visit lasts four minutes from the first case opened, across every kind of case.
+  useEffect(() => {
+    if (started === null || timeUp) return;
+    const tick = () => { const t = Date.now(); setNow(t); if (t - started >= MANOR_ROUND_MS) setTimeUp(true); };
+    const timer = window.setInterval(tick, 500); document.addEventListener('visibilitychange', tick);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', tick); };
+  }, [started, timeUp]);
+  useEffect(() => () => { if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel(); }, []);
+  const left = started === null ? MANOR_ROUND_MS : MANOR_ROUND_MS - (now - started);
+  const startClock = () => { if (started === null) { const t = Date.now(); setStarted(t); setNow(t); } };
   const c = cases[i]!;
   const cast = SUSPECTS.filter((s) => c.cast.includes(s.id));
   const allSeen = seen.length === c.clues.length;
@@ -68,26 +86,27 @@ export function MysteryManor({ stage, onExit, onWin }: { stage: Stage; onExit?: 
 
   function decide(trust: boolean, pick?: SuspectId) {
     const v = judge(c, trust, pick); setVerdict(v); if (v.ok) setScore((s) => s + 1);
+    setRecords((rs) => [...rs, { room: c.room, sure: c.sure, botRight: v.botRight, ok: v.ok, tests: tested.length, trusted: trust }]);
   }
   function next() {
     stamp({ room: c.room, roomEmoji: c.roomEmoji, culprit: c.answer, solved: !!verdict?.ok, daily: mode === 'daily' });
     if (mode === 'daily') { setDailyDone(true); setDone(true); onWin(verdict?.ok ? 3 : 1); return; }
     if (i + 1 >= cases.length) {
-      setDone(true); onWin(manorStars(score));
-      if (isWin(score)) {
+      setDone(true); onWin(manorStars(score, cases.length));
+      if (isWin(score, cases.length)) {
         const w = wins + 1, before = unlockedCount(wins), after = unlockedCount(w);
         setNewFriend(after > before ? SUSPECTS[after - 1]!.id : null);
         setWins(w); try { localStorage.setItem(KEY, String(w)); } catch { /* private mode */ }
       } else setNewFriend(null);
       return;
     }
-    setI(i + 1); setSeen([]); setDoubt(false); setVerdict(null);
+    setI(i + 1); setSeen([]); setDoubt(false); setVerdict(null); setTested([]);
   }
-  function begin(l: Level) { setLevel(l); setCases(makeGame(l, wins)); setI(0); setSeen([]); setDoubt(false); setVerdict(null); setScore(0); setDone(false); setNewFriend(null); setMode('play'); }
+  function begin(l: Level) { startClock(); setLevel(l); setCases(makeGame(l, wins, Math.random, band)); setI(0); setSeen([]); setTested([]); setRecords([]); setDoubt(false); setVerdict(null); setScore(0); setDone(false); setNewFriend(null); setMode('play'); }
   function beginDaily() {
-    setCases([dailyCase(level, wins, todayKey())]); setI(0); setSeen([]); setDoubt(false); setVerdict(null); setScore(0); setDone(false); setMode('daily');
+    startClock(); setCases([dailyCase(level, wins, todayKey(), band)]); setI(0); setSeen([]); setTested([]); setRecords([]); setDoubt(false); setVerdict(null); setScore(0); setDone(false); setMode('daily');
   }
-  function beginMake() { setMkRoom(null); setMkCulprit(null); setMkTags([]); setMkCase(null); setMkVerdict(null); setMode('make'); }
+  function beginMake() { startClock(); setMkRoom(null); setMkCulprit(null); setMkTags([]); setMkCase(null); setMkVerdict(null); setMode('make'); }
   function buildMystery() {
     if (mkRoom === null || !mkCulprit || mkTags.length !== 3) return;
     setMkCase(makeKidCase(mkRoom, mkCulprit, mkTags, pool, seeded(hashKey(`${Date.now()}`))));
@@ -99,14 +118,18 @@ export function MysteryManor({ stage, onExit, onWin }: { stage: Stage; onExit?: 
     stamp({ room: mkCase.room, roomEmoji: mkCase.roomEmoji, culprit: mkCase.answer, solved: ok, mine: true });
   }
   function again() { mode === 'daily' ? (setMode('menu'), setDone(false)) : begin(level); }
+  function freshVisit() { setTimeUp(false); setStarted(null); setDone(false); setRecords([]); setMode('menu'); }
+  const bot = who(c.botSays), canTest = allSeen && !verdict && tested.length < R.tests;
+  const note = manorTakeaway(records, R.percent);
 
   const say = mode === 'menu' ? 'A know-it-all robot is helping solve mysteries. It always says it is 100% sure. But is it right? Check the clues and catch its mistakes!'
+    : timeUp ? `${note.title} ${note.body}`
     : mode === 'notebook' ? 'Every mystery you solve gets a stamp in your notebook. How many can you collect?'
     : mode === 'make' ? (mkCase ? (mkVerdict === null ? 'The robot is trying YOUR mystery. Is it right?' : mkVerdict ? 'You caught it right! Great mystery, detective!' : 'Nice try! ' + mkCase.lesson) : 'Build your own mystery! Pick a room, pick who did it, then leave three clues. Will the robot solve it?')
-    : done ? (mode === 'daily' ? (verdict?.ok ? 'You solved the Case of the Day! Come back tomorrow for a brand-new one.' : 'Tough case! A brand-new Case of the Day arrives tomorrow.') : `You solved ${score} of ${CASES_PER_GAME} mysteries!`)
+    : done ? (mode === 'daily' ? (verdict?.ok ? 'You solved the Case of the Day! Come back tomorrow for a brand-new one.' : 'Tough case! A brand-new Case of the Day arrives tomorrow.') : `You solved ${score} of ${cases.length} mysteries!`)
     : verdict ? (verdict.ok ? `Great detective work! It was ${who(c.answer).name}. ${c.lesson}` : `Hmm, not quite. It was really ${who(c.answer).name}. ${c.lesson}`)
     : doubt ? 'You think the robot is wrong? Then who did it? Tap the real one!'
-    : allSeen ? 'You checked every clue. Is the robot right?'
+    : allSeen ? (tested.length ? (canTest ? `Test another clue on ${bot.name}, or decide.` : 'Now decide. Is the robot right?') : R.percent ? `The robot says ${bot.name}. Tap a clue to test it on ${bot.name} before you decide. You get ${R.tests} ${R.tests === 1 ? 'test' : 'tests'}.` : `Tap a clue. Does it fit ${bot.name}?`)
     : 'Tap each clue card to look closer!';
 
   const Bubble = <div className="flex items-center gap-3">
@@ -115,14 +138,24 @@ export function MysteryManor({ stage, onExit, onWin }: { stage: Stage; onExit?: 
     <Button size="icon" variant="outline" aria-label="Hear Bugley" onClick={() => speak(say)}><Volume2 /></Button>
   </div>;
 
+  // ---------- Four-minute stop ----------
+  if (timeUp) return <div className="step-enter space-y-4 text-center" data-testid="manor-timeup">
+    <h2 className="text-3xl">Detective break!</h2>
+    {Bubble}
+    <div className="flex flex-wrap justify-center gap-2">
+      <Button size="lg" onClick={freshVisit}><RotateCcw />Open the manor again</Button>
+      {onExit && <Button size="lg" variant="outline" onClick={onExit}><ArrowLeft />All games</Button>}
+    </div>
+  </div>;
+
   // ---------- Menu ----------
   if (mode === 'menu') return <div className="space-y-4">
     <div className="relative overflow-hidden rounded-3xl border-2 border-primary">
       <img src={manorArt} width={1024} height={768} alt="" className="aspect-[2/1] w-full object-cover" />
-      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-background via-background/80 to-transparent p-4 pt-10"><h2 className="text-3xl">Catch the Sneaky Robot</h2><p className="text-sm font-semibold">5 new mysteries every game · about 3 minutes</p></div>
+      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-background via-background/80 to-transparent p-4 pt-10"><h2 className="text-3xl">Catch the Sneaky Robot</h2><p className="text-sm font-semibold">{R.cases} new mysteries every game · up to 4 minutes</p></div>
     </div>
     {Bubble}
-    <ol className="grid gap-2 text-sm font-bold sm:grid-cols-3">{['🔍 Tap the clues', '🤖 Hear the robot', '✅ Right or ❌ wrong?'].map((t) => <li key={t} className="rounded-2xl border-2 border-border bg-card p-3 text-center">{t}</li>)}</ol>
+    <ol className="grid gap-2 text-sm font-bold sm:grid-cols-3">{['🔍 Look at the clues', '🤖 Hear the robot', '🧪 Test a clue, then decide'].map((t) => <li key={t} className="rounded-2xl border-2 border-border bg-card p-3 text-center">{t}</li>)}</ol>
     <button type="button" onClick={beginDaily} disabled={dailyDone}
       className={cn('flex w-full items-center gap-3 rounded-3xl border-2 p-4 text-left transition', dailyDone ? 'border-border bg-muted opacity-70' : 'border-primary bg-card hover:scale-[1.01]')}>
       <CalendarCheck className="size-10 shrink-0 text-primary" />
@@ -162,7 +195,7 @@ export function MysteryManor({ stage, onExit, onWin }: { stage: Stage; onExit?: 
           <div className="mt-3 grid grid-cols-3 gap-2">{mkCase.clues.map((cl, k) => <div key={k} className="flex min-h-28 flex-col items-center justify-center gap-1 rounded-2xl border-2 border-primary bg-card p-2 text-center"><span className="text-4xl">{cl.emoji}</span><span className="text-xs font-bold">{cl.text}</span></div>)}</div>
         </section>
         <section className="flex items-center gap-3 rounded-3xl border-2 border-play-coral bg-card p-3">
-          <Robot wrong={mkVerdict === true && !robotRight} />
+          <Robot wrong={mkVerdict === true && !robotRight} percent={R.percent} />
           <div><p className="text-xs font-bold text-muted-foreground">KNOW-IT-ALL ROBOT</p><p className="font-display text-lg">"It was {who(mkCase.botSays).name} {who(mkCase.botSays).emoji}! {mkCase.botWhy}"</p></div>
         </section>
         {Bubble}
@@ -210,12 +243,12 @@ export function MysteryManor({ stage, onExit, onWin }: { stage: Stage; onExit?: 
 
   // ---------- Done ----------
   if (done) return <div className="space-y-4 text-center">
-    <div className="flex justify-center gap-1">{[1, 2, 3].map((n) => <Star key={n} className={cn('size-12', n <= (mode === 'daily' ? (verdict?.ok ? 3 : 1) : manorStars(score)) ? 'fill-primary text-primary' : 'text-muted')} />)}</div>
+    <div className="flex justify-center gap-1">{[1, 2, 3].map((n) => <Star key={n} className={cn('size-12', n <= (mode === 'daily' ? (verdict?.ok ? 3 : 1) : manorStars(score, cases.length)) ? 'fill-primary text-primary' : 'text-muted')} />)}</div>
     {Bubble}
     {mode === 'daily' && <p className="rounded-3xl border-2 border-primary bg-card p-4 font-display text-lg">⭐ Case of the Day stamped in your notebook!</p>}
     {newFriend && <p className="rounded-3xl border-2 border-play-coral bg-card p-4 font-display text-lg"><span className="text-4xl">{who(newFriend).emoji}</span><br />New friend! {who(newFriend).name} moved into the manor, with brand-new clues.</p>}
     {mode === 'play' && <Levels wins={wins} onPick={begin} current={level} />}
-    <p className="rounded-3xl border-2 border-primary bg-card p-4 font-display text-lg">🤫 AI secret: AI can sound 100% sure and still be wrong. Smart detectives always check the clues!</p>
+    <div className="rounded-3xl border-2 border-primary bg-card p-4" data-testid="manor-note"><p className="font-display text-lg">{note.title}</p><p className="mt-1 text-sm">{note.body}</p><p className="mt-2 text-xs text-muted-foreground">The robot here is pretend. It follows simple rules to act like an AI that sounds sure.</p></div>
     <div className="flex flex-wrap justify-center gap-2">
       {mode === 'play' && <Button size="lg" onClick={again}><RotateCcw />Play again</Button>}
       <Button size="lg" variant="outline" onClick={() => { setMode('menu'); setDone(false); }}><ArrowLeft />Case menu</Button>
@@ -224,24 +257,34 @@ export function MysteryManor({ stage, onExit, onWin }: { stage: Stage; onExit?: 
   </div>;
 
   // ---------- Case play (normal + daily) ----------
+  const testClue = (k: number) => { if (canTest && !tested.includes(k)) setTested((t) => [...t, k]); };
   return <div className="space-y-4">
     <div className="adventure-panorama manor-case-scene"><img src={manorArt} width={1024} height={768} alt="Mystery Manor detective headquarters" /><div className="adventure-panorama-title"><span className="font-bold">{c.roomEmoji} {c.room}</span></div></div>
-    <div className="flex items-center justify-between text-sm font-bold"><span>{mode === 'daily' ? '⭐ Case of the Day' : `${LEVELS[level].emoji} ${LEVELS[level].name} · Mystery ${i + 1} of ${CASES_PER_GAME}`}</span><span>🔍 Solved: {score}</span></div>
+    <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-bold"><span>{mode === 'daily' ? '⭐ Case of the Day' : `${LEVELS[level].emoji} ${LEVELS[level].name} · Mystery ${i + 1} of ${cases.length}`}</span>
+      <span className="flex items-center gap-3"><span>🔍 Solved: {score}</span><span className="flex items-center gap-1 tabular-nums" aria-label={`Time left ${clock(left)}`}><Timer className="size-4" aria-hidden />{clock(left)}</span></span></div>
     <section className="manor-evidence rounded-lg border-2 border-border bg-play-mint p-4">
       <p className="text-sm font-bold text-muted-foreground">{c.roomEmoji} {c.room}</p>
       <h2 className="text-2xl">{c.question}</h2>
-      <div className="mt-3 grid grid-cols-3 gap-2">{c.clues.map((cl, k) => {
-        const open = seen.includes(k);
-        return <button key={k} type="button" aria-label={open ? cl.text : `Clue ${k + 1}`} onClick={() => !open && setSeen((s) => [...s, k])}
-          className={cn('flex min-h-28 flex-col items-center justify-center gap-1 rounded-2xl border-2 p-2 text-center transition', open ? 'border-primary bg-card' : 'border-dashed border-foreground/40 bg-card/60 hover:scale-105')}>
-          {open ? <><span className="text-4xl">{cl.emoji}</span><span className="text-xs font-bold">{cl.text}</span></> : <><Search className="size-8" /><span className="text-xs font-bold">Tap to look</span></>}
+      <div className={cn('mt-3 grid gap-2', c.clues.length === 2 ? 'grid-cols-2' : 'grid-cols-3')}>{c.clues.map((cl, k) => {
+        const open = seen.includes(k), wasTested = tested.includes(k), fit = fitsClue(c.botSays, cl.tag), ready = open && canTest && !wasTested;
+        return <button key={k} type="button" data-clue={k} data-tested={wasTested ? (fit ? 'fits' : 'no') : undefined}
+          aria-label={!open ? `Clue ${k + 1}` : wasTested ? `${cl.text}. ${fit ? 'Fits' : 'Does not fit'} ${bot.name}` : ready ? `Test on ${bot.name}: ${cl.text}` : cl.text}
+          onClick={() => (open ? testClue(k) : setSeen((v) => [...v, k]))} disabled={open && !ready}
+          className={cn('manor-clue relative flex min-h-28 flex-col items-center justify-center gap-1 rounded-2xl border-2 p-2 text-center transition disabled:opacity-100', open ? 'border-primary bg-card' : 'border-dashed border-foreground/40 bg-card/60 hover:scale-105', ready && 'manor-clue-ready')}>
+          {open ? <><span className={c.clues.length === 2 ? 'text-5xl' : 'text-4xl'} aria-hidden>{cl.emoji}</span><span className={cn('font-bold', R.percent ? 'text-xs' : 'text-sm')}>{cl.text}</span>
+            {ready && <span className="flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-xs font-bold text-primary-foreground"><Search className="size-3" aria-hidden />Test on {bot.emoji}</span>}
+            {wasTested && <span className={cn('manor-stamp absolute -right-1 -top-2 flex items-center gap-0.5 rounded-full border-2 px-2 py-0.5 text-xs font-bold', fit ? 'border-primary bg-primary text-primary-foreground' : 'border-play-coral bg-card')}>{fit ? <Check className="size-4" aria-hidden /> : <X className="size-4" aria-hidden />}{bot.emoji}</span>}
+          </> : <><Search className="size-8" /><span className="text-xs font-bold">Tap to look</span></>}
         </button>;
       })}</div>
+      {allSeen && !verdict && <p className="mt-2 text-xs font-bold text-muted-foreground" data-testid="manor-tests">Clue tests left: {R.tests - tested.length}</p>}
     </section>
-    <div className="flex flex-wrap justify-center gap-2">{cast.map((s) => <div key={s.id} className="rounded-2xl border-2 border-border bg-card px-3 py-1 text-center"><span className="text-2xl">{s.emoji}</span><p className="text-xs font-bold">{s.name}</p><p className="text-[10px] text-muted-foreground">{s.traits}</p></div>)}</div>
-    {allSeen && <section className="flex items-center gap-3 rounded-3xl border-2 border-play-coral bg-card p-3">
-      <Robot wrong={!!verdict && !verdict.botRight} />
-      <div><p className="text-xs font-bold text-muted-foreground">KNOW-IT-ALL ROBOT</p><p className="font-display text-lg">"It was {who(c.botSays).name} {who(c.botSays).emoji}! {c.botWhy}"</p></div>
+    <div className="flex flex-wrap justify-center gap-2" aria-label="Friends in this room">{cast.map((s) => <div key={s.id} data-friend={s.id} className={cn('rounded-2xl border-2 bg-card px-3 py-1 text-center', allSeen && s.id === c.botSays ? 'border-play-coral' : 'border-border')}>
+      <span className="text-2xl" aria-hidden>{s.emoji}</span><p className="text-xs font-bold">{s.name}</p>
+      <p className="text-base leading-tight" aria-hidden>{s.tags.map((t) => CLUES[t].emoji).join(' ')}</p><p className={R.percent ? 'text-[10px] text-muted-foreground' : 'sr-only'}>{s.traits}</p></div>)}</div>
+    {allSeen && <section className="step-enter flex items-center gap-3 rounded-3xl border-2 border-play-coral bg-card p-3" data-testid="manor-robot">
+      <Robot wrong={!!verdict && !verdict.botRight} sure={c.sure} percent={R.percent} />
+      <div className="min-w-0"><p className="text-xs font-bold text-muted-foreground">KNOW-IT-ALL ROBOT · PRETEND AI</p><p className="font-display text-lg">“It was {bot.name} {bot.emoji}! {c.botWhy}”</p></div>
     </section>}
     {Bubble}
     {allSeen && !verdict && !doubt && <div className="grid grid-cols-2 gap-2">

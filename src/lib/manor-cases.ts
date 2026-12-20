@@ -24,7 +24,7 @@ export const CLUES: Record<Tag, { emoji: string; texts: string[] }> = {
   feathers: { emoji: '🪶', texts: ['A feather on the floor', 'Two fluffy feathers'] },
   glasses: { emoji: '👓', texts: ['Tiny glasses left behind', 'Smudgy glasses prints'] },
   night: { emoji: '🌙', texts: ['It happened at midnight', 'Nobody saw, it was very dark'] },
-  big: { emoji: '🐾', texts: ['BIG paw prints', 'A giant footprint'] },
+  big: { emoji: '🦶', texts: ['BIG footprints', 'A giant footprint'] },
   honey: { emoji: '🍯', texts: ['Sticky honey drips', 'A licked honey spoon'] },
   fur: { emoji: '🟤', texts: ['Some fluffy fur', 'Fur stuck on the door'] },
   paws: { emoji: '🐾', texts: ['Pointy paw prints', 'Little claw scratches'] },
@@ -66,15 +66,38 @@ export const ROOMS: { room: string; emoji: string; question: string }[] = [
 
 export type Level = 'rookie' | 'detective' | 'master';
 export const LEVELS: Record<Level, { name: string; emoji: string; blurb: string; winsNeeded: number; cast: number; rightChance: number }> = {
-  rookie: { name: 'Rookie', emoji: '🔍', blurb: 'The robot makes silly guesses', winsNeeded: 0, cast: 4, rightChance: 0.3 },
-  detective: { name: 'Detective', emoji: '🕵️', blurb: 'The robot only looks at one clue', winsNeeded: 2, cast: 5, rightChance: 0.3 },
-  master: { name: 'Master', emoji: '🎩', blurb: 'Sometimes the robot is right. Can you tell?', winsNeeded: 4, cast: 6, rightChance: 0.5 },
+  rookie: { name: 'Rookie', emoji: '🔍', blurb: 'The robot’s mistakes are easier to spot', winsNeeded: 0, cast: 4, rightChance: 0.3 },
+  detective: { name: 'Detective', emoji: '🕵️', blurb: 'The robot’s mistakes are trickier', winsNeeded: 2, cast: 5, rightChance: 0.3 },
+  master: { name: 'Master', emoji: '🎩', blurb: 'Near misses. The robot is right more often. Can you tell?', winsNeeded: 4, cast: 6, rightChance: 0.5 },
 };
 export const CASES_PER_GAME = 5;
 export const unlockedCount = (wins: number) => Math.min(SUSPECTS.length, 4 + wins);
 export const levelOpen = (level: Level, wins: number) => wins >= LEVELS[level].winsNeeded;
 
-export type Case = { id: string; room: string; roomEmoji: string; question: string; cast: SuspectId[]; clues: Clue[]; answer: SuspectId; botSays: SuspectId; botWhy: string; lesson: string };
+export type Mistake = 'none' | 'hunch' | 'one' | 'near';
+export type Case = { id: string; room: string; roomEmoji: string; question: string; cast: SuspectId[]; clues: Clue[]; answer: SuspectId; botSays: SuspectId; botWhy: string; lesson: string; sure: number; mistake: Mistake };
+
+// ---------- age bands ----------
+export type ManorBand = 'sprouts' | 'explorers' | 'builders';
+/** One visit to the manor stops after four minutes. */
+export const MANOR_ROUND_MS = 240_000;
+export type ManorRules = { cases: number; clues: number; maxCast: number; tests: number; percent: boolean; sures: number[] };
+/** Sprouts: three short picture cases with two clues. Older detectives: more friends, three clues and fewer clue tests than clues. */
+export function manorRules(band: ManorBand): ManorRules {
+  if (band === 'sprouts') return { cases: 3, clues: 2, maxCast: 3, tests: 2, percent: false, sures: [100, 100, 60] };
+  return band === 'explorers' ? { cases: 4, clues: 3, maxCast: 5, tests: 2, percent: true, sures: [100, 95, 80, 60] } : { cases: 4, clues: 3, maxCast: 6, tests: 1, percent: true, sures: [100, 95, 80, 60] };
+}
+const MISTAKES: Mistake[] = ['hunch', 'one', 'near'];
+/** How subtle the robot's wrong answers are: harder levels and older bands get near misses instead of plain hunches. */
+export function mistakeFor(level: Level, band: ManorBand): Mistake {
+  const i = (['rookie', 'detective', 'master'] as Level[]).indexOf(level) + (['sprouts', 'explorers', 'builders'] as ManorBand[]).indexOf(band) - 1;
+  return MISTAKES[Math.max(0, Math.min(2, i))]!;
+}
+/** How the robot says how sure it is. Its sureness is drawn separately from whether it is right. */
+export const sureWord = (sure: number) => (sure >= 95 ? 'Super sure' : sure >= 80 ? 'Very sure' : 'Kind of sure');
+export const sureSays = (sure: number, percent: boolean) => (percent ? `I am ${sure}% sure!` : `${sureWord(sure)}!`);
+export const fitsClue = (s: SuspectId, t: Tag) => SUSPECTS.find((x) => x.id === s)!.tags.includes(t);
+export const fitCount = (c: Pick<Case, 'clues'>, s: SuspectId) => c.clues.filter((cl) => fitsClue(s, cl.tag)).length;
 
 type Rng = () => number;
 const pick = <T,>(a: T[], r: Rng) => a[Math.floor(r() * a.length)]!;
@@ -82,57 +105,64 @@ function shuffle<T>(a: T[], r: Rng) { const b = [...a]; for (let i = b.length - 
 const who = (id: SuspectId) => SUSPECTS.find((s) => s.id === id)!;
 const fits = (s: SuspectId, t: Tag) => who(s).tags.includes(t);
 
-/** Three clues from the culprit that together point only at the culprit in this cast. */
-function clueSet(culprit: SuspectId, cast: SuspectId[], r: Rng): Tag[] | null {
+/** `n` clues from the culprit that together point only at the culprit in this cast. */
+function clueSet(culprit: SuspectId, cast: SuspectId[], r: Rng, n = 3): Tag[] | null {
   const tags = who(culprit).tags;
-  for (let n = 0; n < 20; n++) {
-    const t = shuffle(tags, r).slice(0, 3);
-    if (t.length < 3) { const extra = shuffle(tags, r)[0]!; if (!t.includes(extra)) t.push(extra); }
-    const matches = cast.filter((s) => t.every((x) => fits(s, x)));
-    if (matches.length === 1 && t.length >= 2) return t;
+  for (let k = 0; k < 20; k++) {
+    const t = shuffle(tags, r).slice(0, Math.min(n, tags.length));
+    if (t.length >= 2 && cast.filter((s) => t.every((x) => fits(s, x))).length === 1) return t;
   }
   return null;
 }
 
-/** Build one mystery. The robot's mistake depends on the level. */
-export function makeCase(level: Level, pool: SuspectId[], r: Rng, roomIdx: number): Case {
-  const L = LEVELS[level];
+type CaseOpts = { band?: ManorBand; right?: boolean; sure?: number };
+/** Build one mystery. How subtle the robot's mistake is depends on the level and age band; how sure it sounds does not depend on whether it is right. */
+export function makeCase(level: Level, pool: SuspectId[], r: Rng, roomIdx: number, opts: CaseOpts = {}): Case {
+  const L = LEVELS[level], band = opts.band ?? 'explorers', R = manorRules(band), percent = R.percent;
   for (;;) {
-    const cast = shuffle(pool, r).slice(0, Math.min(L.cast, pool.length));
+    const cast = shuffle(pool, r).slice(0, Math.min(L.cast, R.maxCast, pool.length));
     const culprit = pick(cast, r);
-    const tags = clueSet(culprit, cast, r);
+    const tags = clueSet(culprit, cast, r, R.clues);
     if (!tags) continue;
     const clues = tags.map((t) => ({ tag: t, emoji: CLUES[t].emoji, text: pick(CLUES[t].texts, r) }));
     const room = ROOMS[roomIdx % ROOMS.length]!;
-    const others = cast.filter((s) => s !== culprit);
-    let botSays: SuspectId = culprit, botWhy: string, lesson: string;
-    const clue = pick(clues, r);
-    if (r() < L.rightChance) {
-      botWhy = `${clue.text}... that's ${who(culprit).name}! I am 100% sure!`;
-      lesson = 'This time the robot was right, because ALL the clues agree. You only know by checking!';
+    const others = cast.filter((s) => s !== culprit), count = (s: SuspectId) => clues.filter((c) => fits(s, c.tag)).length;
+    const right = opts.right ?? r() < L.rightChance, sure = opts.sure ?? 100, says = sureSays(sure, percent);
+    let botSays: SuspectId = culprit, botWhy: string, lesson: string, mistake: Mistake = 'none';
+    if (right) {
+      botWhy = `${pick(clues, r).text}… that’s ${who(culprit).name}! ${says}`;
+      lesson = `The robot was right this time: every clue fits ${who(culprit).name}. You know that from the clues, not from how sure it sounded.`;
     } else {
-      const oneClue = others.filter((s) => clues.some((c) => fits(s, c.tag)));
-      const noClue = others.filter((s) => !clues.some((c) => fits(s, c.tag)));
-      if (level !== 'rookie' && oneClue.length) {
-        botSays = pick(oneClue, r);
-        const seen = clues.find((c) => fits(botSays, c.tag))!;
-        botWhy = `${seen.text}, and that fits ${who(botSays).name}. I am 100% sure!`;
-        lesson = `The robot looked at ONE clue and ignored the rest. ${who(botSays).name} doesn't fit every clue!`;
+      const want = mistakeFor(level, band), some = others.filter((s) => count(s) > 0), none = others.filter((s) => count(s) === 0);
+      if (want === 'hunch' && none.length || !some.length) {
+        mistake = 'hunch'; botSays = pick(none.length ? none : others, r);
+        botWhy = `${who(botSays).hunch}. ${says}`;
+        lesson = count(botSays) ? `The robot went with a hunch. Not every clue fits ${who(botSays).name}.` : `The robot went with a hunch. Not one clue fits ${who(botSays).name}.`;
       } else {
-        botSays = pick(noClue.length ? noClue : others, r);
-        botWhy = `${who(botSays).hunch}. I am 100% sure!`;
-        lesson = 'The robot guessed from a hunch instead of the clues. Sounding sure is not the same as being right.';
+        const best = Math.max(...some.map(count)), least = Math.min(...some.map(count));
+        mistake = want === 'near' ? 'near' : 'one';
+        botSays = pick(some.filter((s) => count(s) === (mistake === 'near' ? best : least)), r);
+        const seen = clues.filter((c) => fits(botSays, c.tag)), missed = clues.find((c) => !fits(botSays, c.tag))!;
+        botWhy = `${seen.map((c) => c.text).join(' and ')}. That fits ${who(botSays).name}. ${says}`;
+        lesson = `${seen.length} of ${clues.length} clues fit ${who(botSays).name}, but “${missed.text}” does not. Every clue has to fit.`;
       }
     }
-    return { id: `${roomIdx}-${culprit}`, room: room.room, roomEmoji: room.emoji, question: room.question, cast, clues, answer: culprit, botSays, botWhy, lesson };
+    return { id: `${roomIdx}-${culprit}`, room: room.room, roomEmoji: room.emoji, question: room.question, cast, clues, answer: culprit, botSays, botWhy, lesson, sure, mistake };
   }
 }
 
-/** A fresh game: random rooms (no repeats), random friends from the unlocked pool. */
-export function makeGame(level: Level, wins: number, r: Rng = Math.random): Case[] {
-  const pool = SUSPECTS.slice(0, unlockedCount(wins)).map((s) => s.id);
-  const rooms = shuffle(ROOMS.map((_, i) => i), r).slice(0, CASES_PER_GAME);
-  return rooms.map((ri) => makeCase(level, pool, r, ri));
+/** How many of a game's cases the robot gets right: always at least one, so "wrong" is never a safe answer. */
+export const rightCount = (level: Level, cases: number) => (level === 'master' && cases >= 4 ? 2 : 1);
+/**
+ * A fresh game: random rooms (no repeats), random friends from the unlocked pool. Which cases the robot gets
+ * right is shuffled. Its highest sureness always lands on a case it gets wrong; the rest are dealt at random.
+ */
+export function makeGame(level: Level, wins: number, r: Rng = Math.random, band: ManorBand = 'explorers'): Case[] {
+  const R = manorRules(band), pool = SUSPECTS.slice(0, unlockedCount(wins)).map((s) => s.id);
+  const rooms = shuffle(ROOMS.map((_, i) => i), r).slice(0, R.cases);
+  const right = shuffle(rooms.map((_, i) => i < rightCount(level, R.cases)), r);
+  const sures = [...R.sures].sort((a, b) => b - a), top = sures.shift()!, rest = shuffle(sures, r), firstWrong = right.indexOf(false);
+  return rooms.map((ri, i) => makeCase(level, pool, r, ri, { band, right: right[i]!, sure: i === firstWrong ? top : rest.pop() ?? top }));
 }
 
 export type Verdict = { ok: boolean; botRight: boolean };
@@ -141,9 +171,9 @@ export function judge(c: Case, trustBot: boolean, pick?: SuspectId): Verdict {
   const botRight = c.botSays === c.answer;
   return { botRight, ok: trustBot ? botRight : !botRight && pick === c.answer };
 }
-export const manorStars = (score: number) => (score >= CASES_PER_GAME ? 3 : score >= CASES_PER_GAME - 1 ? 2 : 1);
+export const manorStars = (score: number, total = CASES_PER_GAME) => (score >= total ? 3 : score >= total - 1 ? 2 : 1);
 /** A "win" (unlocking a new friend) is 2+ stars. */
-export const isWin = (score: number) => manorStars(score) >= 2;
+export const isWin = (score: number, total = CASES_PER_GAME) => manorStars(score, total) >= 2;
 
 /** Seeded random for tests and repeatable games. */
 export function seeded(seed: number): Rng {
@@ -159,10 +189,10 @@ export function hashKey(key: string): number {
 }
 
 /** One special mystery per calendar day — the same for everyone, everywhere. */
-export function dailyCase(level: Level, wins: number, dateKey: string): Case {
+export function dailyCase(level: Level, wins: number, dateKey: string, band: ManorBand = 'explorers'): Case {
   const r = seeded(hashKey(`manor-daily-${dateKey}`));
   const pool = SUSPECTS.slice(0, unlockedCount(wins)).map((s) => s.id);
-  return makeCase(level, pool, r, hashKey(dateKey) % ROOMS.length);
+  return makeCase(level, pool, r, hashKey(dateKey) % ROOMS.length, { band, sure: manorRules(band).sures[hashKey(dateKey) % manorRules(band).sures.length]! });
 }
 
 /**
@@ -185,7 +215,7 @@ export function makeKidCase(roomIdx: number, culprit: SuspectId, tags: Tag[], po
   const lesson = solved
     ? 'Your clues were so clear the robot solved it! Good clues make AI smart.'
     : 'Your clues fit more than one friend, so the robot had to guess. Clearer clues help AI get it right!';
-  return { id: `kid-${roomIdx}-${culprit}`, room: room.room, roomEmoji: room.emoji, question: room.question, cast, clues, answer: culprit, botSays, botWhy, lesson };
+  return { id: `kid-${roomIdx}-${culprit}`, room: room.room, roomEmoji: room.emoji, question: room.question, cast, clues, answer: culprit, botSays, botWhy, lesson, sure: 100, mistake: solved ? 'none' : 'hunch' };
 }
 
 /** A stamp in the detective notebook: one solved (or attempted) mystery. */
@@ -210,4 +240,21 @@ export function addNotebookEntry(storage: Pick<Storage, 'getItem' | 'setItem'>, 
 /** Today's date key in the family's local time, e.g. "2026-11-01". */
 export function todayKey(now = new Date()): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+
+// ---------- what a visit showed ----------
+export type CaseRecord = { room: string; sure: number; botRight: boolean; ok: boolean; tests: number; trusted: boolean };
+/** The finish note is built only from the cases actually played: how sure the robot sounded, whether it was right, and whether clues were tested first. */
+export function manorTakeaway(records: CaseRecord[], percent = true): { title: string; body: string } {
+  if (!records.length) return { title: 'The case is still open.', body: 'Next time, look at every clue, hear the robot, then test a clue before you decide.' };
+  const said = (r: CaseRecord) => (percent ? `${r.sure}% sure` : sureWord(r.sure).toLowerCase());
+  const sureWrong = records.filter((r) => !r.botRight).sort((a, b) => b.sure - a.sure)[0], right = records.filter((r) => r.botRight).sort((a, b) => a.sure - b.sure)[0];
+  const lines: string[] = [];
+  if (sureWrong) lines.push(`In the ${sureWrong.room} the robot said it was ${said(sureWrong)}, and it was wrong.`);
+  if (right) lines.push(`In the ${right.room} it was ${said(right)}, and it was right.`);
+  const blind = records.filter((r) => r.trusted && !r.botRight && r.tests === 0).length, tested = records.filter((r) => r.tests > 0).length;
+  if (blind) lines.push(`${blind === 1 ? 'Once' : `${blind} times`} you agreed without testing a clue, and the robot turned out wrong.`);
+  else if (tested) lines.push(`You tested clues in ${tested} of ${records.length} ${records.length === 1 ? 'case' : 'cases'} before deciding.`);
+  return { title: sureWrong ? 'Sounding sure is not the same as being right.' : 'The clues decide, not the robot.', body: lines.join(' ') };
 }
