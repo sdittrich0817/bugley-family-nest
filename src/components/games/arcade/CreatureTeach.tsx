@@ -111,7 +111,7 @@ export function TeachLab({ stage, band, onExit, onWin, random }: { stage: Stage;
   </button>; };
 
   if (phase === 'done') { const stars = packStars(finalRight, answers.length || 1); return <div className="teach-adventure">
-    <GameFinish art={clubhouse} stage={stage} mood={timedOut ? 'happy' : 'celebrating'} title={timedOut ? 'Clubhouse break!' : 'All packed!'} stars={timedOut ? undefined : stars} testId="teach-done"
+    <GameFinish art={clubhouse} stage={stage} mood={timedOut ? 'happy' : 'celebrating'} brief={band === 'sprouts'} title={timedOut ? 'Clubhouse break!' : 'All packed!'} stars={timedOut ? undefined : stars} testId="teach-done"
       stats={timedOut ? [] : lessons.length > 0 ? [`First try ${firstRight} of ${answers.length}`, `After your lesson ${finalRight} of ${answers.length}`] : [`Bugley got ${finalRight} of ${answers.length}`]}
       note={{ title: timedOut ? 'Time for a clubhouse break!' : 'Bugley only knows what you showed him.', body: timedOut ? 'I only know the things you showed me.' : 'He copies things that look alike: the same kind, or the same color.' }}
       kind="Here he is a tiny pretend learner with two simple rules. Real AI learns from millions of examples, but it also only knows what it was shown."

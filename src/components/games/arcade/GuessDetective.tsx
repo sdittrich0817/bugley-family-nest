@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Brain, Repeat, RotateCcw, Search, Volume2 } from 'lucide-react';
+import { ArrowLeft, Repeat, RotateCcw, Search, Volume2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Bugley } from '@/components/brand/Bugley';
 import { THINGS, DETECTIVE_PAR, ROUND_MS, detectiveRules, detectiveVerdict, narrow, offerQuestions, splitGrade, type Question, type SplitGrade, type Thing } from '@/lib/guess-garden';

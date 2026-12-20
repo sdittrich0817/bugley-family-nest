@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, BookOpen, CalendarCheck, Check, Pencil, RotateCcw, Search, Star, Timer, Volume2, X } from 'lucide-react';
+import { ArrowLeft, BookOpen, CalendarCheck, Check, Pencil, RotateCcw, Search, Timer, Volume2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Bugley } from '@/components/brand/Bugley';
 import {
@@ -141,7 +141,7 @@ export function MysteryManor({ stage, band = 'explorers', onExit, onWin }: { sta
   </div>;
 
   // ---------- Four-minute stop ----------
-  if (timeUp) return <GameFinish art={manorArt} stage={stage} mood="happy" title="Detective break!" testId="manor-timeup" noteTestId="manor-note" note={note}
+  if (timeUp) return <GameFinish art={manorArt} stage={stage} mood="happy" title="Detective break!" testId="manor-timeup" noteTestId="manor-note" brief={band === 'sprouts'} note={note}
     kind="The robot here is pretend. It follows simple rules to act like an AI that sounds sure."
     actions={[{ label: 'Open the manor again', icon: <RotateCcw />, onClick: freshVisit, primary: true }, ...(onExit ? [{ label: 'All games', icon: <ArrowLeft />, onClick: onExit }] : [])]} />;
 
@@ -239,7 +239,7 @@ export function MysteryManor({ stage, band = 'explorers', onExit, onWin }: { sta
   }
 
   // ---------- Done ----------
-  if (done) { const stars = mode === 'daily' ? (verdict?.ok ? 3 : 1) : manorStars(score, cases.length); return <GameFinish art={manorArt} stage={stage} mood={stars >= 2 ? 'celebrating' : 'happy'} stars={stars} testId="manor-done" noteTestId="manor-note"
+  if (done) { const stars = mode === 'daily' ? (verdict?.ok ? 3 : 1) : manorStars(score, cases.length); return <GameFinish art={manorArt} stage={stage} mood={stars >= 2 ? 'celebrating' : 'happy'} stars={stars} testId="manor-done" noteTestId="manor-note" brief={band === 'sprouts'}
     title={mode === 'daily' ? (verdict?.ok ? 'Case of the Day solved!' : 'A tough Case of the Day!') : `You solved ${score} of ${cases.length} mysteries!`}
     stats={mode === 'daily' ? ['⭐ Stamped in your notebook'] : [`🔍 ${records.filter((r) => !r.botRight && r.ok).length} robot ${records.filter((r) => !r.botRight && r.ok).length === 1 ? 'mistake' : 'mistakes'} caught`]}
     note={note} kind="The robot here is pretend. It follows simple rules to act like an AI that sounds sure."
@@ -304,6 +304,6 @@ function Friends({ wins }: { wins: number }) {
   const n = unlockedCount(wins);
   return <div className="rounded-2xl border-2 border-border bg-card p-3 text-center">
     <p className="text-xs font-bold text-muted-foreground">MANOR FRIENDS · win a game to meet a new one</p>
-    <div className="mt-1 flex flex-wrap justify-center gap-2">{SUSPECTS.map((s, k) => <span key={s.id} title={k < n ? s.name : 'Locked'} className={k < n ? '' : 'opacity-25 grayscale'}><Piece name={s.id} fallback={s.emoji} size={44} /></span>)}</div>
+    <div className="mt-1 flex flex-wrap justify-center gap-2">{SUSPECTS.map((s, k) => <span key={s.id} title={k < n ? s.name : 'Locked'} className={k < n ? '' : 'opacity-25 grayscale'}>{k < n ? <Piece name={s.id} fallback={s.emoji} size={44} /> : <span className="inline-grid size-11 place-items-center text-3xl" aria-hidden>❔</span>}</span>)}</div>
   </div>;
 }

@@ -41,9 +41,9 @@ export function CosmicMaze({ childId, band, stage, onExit }: Props) {
 
   if (over) {
     const note = mazeTakeaway({ runs: visit.runs, solved: visit.solved.length, fixes: visit.fixes, ways: Object.values(visit.ways).reduce((n, w) => n + w.length, 0) });
-    return <GameFinish art={space} stage={stage} mood={visit.solved.length ? 'celebrating' : 'happy'} title="Time to land the rocket!" testId="maze-over" note={note}
+    return <GameFinish art={space} stage={stage} mood={visit.solved.length ? 'celebrating' : 'happy'} title="Time to land the rocket!" testId="maze-over" brief={band === 'sprouts'} note={note}
       stats={[`🚀 ${visit.runs} ${visit.runs === 1 ? 'launch' : 'launches'}`, `🌀 ${visit.solved.length} ${visit.solved.length === 1 ? 'portal' : 'portals'}`, ...(visit.fixes ? [`🔧 ${visit.fixes} ${visit.fixes === 1 ? 'fix' : 'fixes'}`] : [])]}
-      kind="The rocket is not AI. It never guesses: it follows your rules exactly."
+      kindLabel="Not AI" kind="The rocket never guesses. It follows your rules exactly."
       actions={[{ label: 'Fly again', icon: <RotateCcw />, onClick: again, primary: true }, ...(onExit ? [{ label: 'All games', onClick: onExit }] : [])]} />;
   }
 

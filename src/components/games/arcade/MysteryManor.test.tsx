@@ -188,3 +188,14 @@ describe('Mystery Manor screen', () => {
     expect(screen.getByRole('button', { name: /Rookie/ })).toBeTruthy();
   });
 });
+
+describe('Mystery Manor friends shelf', () => {
+  it('keeps friends that are not unlocked yet hidden, so meeting them stays a surprise', () => {
+    localStorage.clear();
+    const { container } = render(<MysteryManor stage="scout" band="explorers" onWin={() => {}} />);
+    const shelf = [...container.querySelectorAll('[title]')];
+    expect(shelf.filter((e) => e.getAttribute('title') === 'Locked').length).toBe(4);
+    for (const e of shelf.filter((x) => x.getAttribute('title') === 'Locked')) { expect(e.querySelector('[data-piece]')).toBeNull(); expect(e.textContent).toBe('❔'); }
+    expect(shelf.filter((e) => e.getAttribute('title') !== 'Locked').every((e) => e.querySelector('[data-piece]'))).toBe(true);
+  });
+});

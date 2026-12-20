@@ -86,7 +86,7 @@ export function MemoryMeadow({ stage, band, onExit, random }: { stage: Stage; ba
       </div>
       <div className="flex items-center gap-3"><Bugley stage={stage} size={100} expression="curious" className="shrink-0" /><p className="text-lg font-bold">“I only look at a few details… so look-alike bugs can trick me. Prove me wrong and I’ll learn!”</p></div>
     </> : phase === 'done' ? <div>
-      <GameFinish art={meadow} stage={stage} mood={timedOut ? 'happy' : 'celebrating'} title={timedOut ? 'A little meadow break!' : 'The meadow is glowing!'} testId="meadow-done"
+      <GameFinish art={meadow} stage={stage} mood={timedOut ? 'happy' : 'celebrating'} title={timedOut ? 'A little meadow break!' : 'The meadow is glowing!'} testId="meadow-done" brief={rules.plain}
         stats={[`${matched.length} ${matched.length === 1 ? 'pair' : 'pairs'} found · ${caught} Bugley ${caught === 1 ? 'mistake' : 'mistakes'} caught`]}
         note={meadowTakeaway({ pairs: matched.length, caught, lucky, lessons: taught })}
         kind="Bugley’s meadow brain is a tiny practice learner that runs inside this game. It compares only the details it looks at. Real AI learns from far more examples, and can also miss details nobody showed it."

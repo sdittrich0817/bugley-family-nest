@@ -67,6 +67,8 @@ describe('Replay and exit',()=>{
   await screen.findByText('That was awesome!');
   expect(screen.getByRole('button',{name:'Play again'})).toBeInTheDocument();
   expect(screen.getByRole('button',{name:'All games'})).toBeInTheDocument();
+  // The one game that uses real AI says so on its finish screen.
+  expect(screen.getByText('Real AI')).toBeInTheDocument();expect(screen.queryByText('Pretend AI')).toBeNull();
   fireEvent.click(screen.getByRole('button',{name:'Play again'}));
   expect(await screen.findByRole('button',{name:'Let’s play!'})).toBeInTheDocument();
   expect(onExit).not.toHaveBeenCalled();

@@ -176,7 +176,16 @@
 - [x] Mystery Manor (arcade): age-sized cases, subtler robot mistakes, sureness dealt separately from correctness, limited clue tests, four-minute stop, finish note from the cases played. Still offered to Sprouts as before, with two picture clues.
 - [x] Silly Story Blanks: 27 sentences (was 9) drawn by the server into the saved round, per-word and reveal comparison with Bugley's counts, Sprouts wording; ages 5–9 gate, grading and bonus rules unchanged.
 - [x] Tests, all-nine stand-in matrix, typecheck, build and independent review: see the Wave 3 report in Files.
-- [ ] All-nine quality pass (founder-approved to follow Wave 3, before curriculum): not started; waits for the founder's word. Scorecard and shortcomings are in the Wave 3 report.
+- [x] All-nine quality pass started on the founder's word (Dec 20).
+
+## Games 2.0 final quality pass (Dec 20, preview only, not published)
+- [x] Before/after pictures of all nine games at ages 6/8/11, from the same play-through scripts on the old and new code.
+- [x] Locally drawn game pieces replace emoji in Creature Lab, Bugley Guesses, Ocean Quest, Mystery Manor and Dragon Catch; Creature Lab rebuilt around sorting bins that show what Bugley was shown.
+- [x] One shared finish screen, world-tinted panels (dusk kept for Builders), pressable tiles and shared feedback motions with reduced-motion guards; unfinished doodle kept through a reload.
+- [x] Tests, all-nine stand-in matrix, typecheck, build, independent review of the whole pass plus the main Wave 3 code: see the quality report in Files.
+- [ ] Release gates, each waiting on separate founder approval or on people: real phones/tablets and screen readers, playtesting with children and adults, real AI recognition of the Doodle word bank, live signed-in rewards and plan checks.
+- [ ] Founder decisions still open: the two Mystery Manor age gates; the Silly Story Blanks three-star rule.
+- [ ] Curriculum: not started; waits for the founder's word.
 - [ ] Founder decisions still open: the Arcade's on-device Mystery Manor is offered to ages 5–6 while the server-graded PLAY Mystery Manor is 7+ (both left as they are); Silly Story Blanks gives three stars for any three accepted words, so it always qualifies for the daily bonus Glow (unchanged).
 - [ ] Not checked: real phones/tablets, real signed-in families, screen readers, read-aloud voices.
 - [ ] Real-drawing acceptance of finishing and continuing (story page, story cover, picture print-ready, book cover, next issue panel) — not run; needs Shea's approval and a cap.

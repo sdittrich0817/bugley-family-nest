@@ -176,4 +176,3 @@ export function Piece({ name, fallback, size = 64, label, className }: { name: s
     {(ART[key] ?? '').split('|').map(shape)}
   </svg>;
 }
-export const PIECE_NAMES = Object.keys(ART);

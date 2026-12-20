@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowLeft, ArrowUp, Flashlight, Heart, RotateCcw, Star } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, Flashlight, Heart, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Bugley } from '@/components/brand/Bugley';
 import { DIVES, LANES, diveLesson, makeDive, oceanRules, oceanStars, SURE, type Choice, type Dive, type OceanRules, type Wave } from '@/lib/ocean-quest';
@@ -21,7 +21,7 @@ export function OceanQuest({ stage, band, onExit, onWin, random }: { stage: Stag
     const next = DIVES[DIVES.indexOf(dive) + 1], lesson = diveLesson(result.choices, result.lampsLeft);
     const slips = result.choices.filter((c) => !c.sonar.right).slice(0, 4);
     return <div className="ocean-world">
-      <GameFinish art={ocean} stage={stage} mood={stars ? 'celebrating' : 'oops'} title={stars ? 'Dive complete!' : 'Out of hearts!'} stars={stars} testId="ocean-done"
+      <GameFinish art={ocean} stage={stage} mood={stars ? 'celebrating' : 'oops'} title={stars ? 'Dive complete!' : 'Out of hearts!'} stars={stars} testId="ocean-done" brief={band === 'sprouts'}
         stats={[`💎 ${result.treasure} of ${result.total} treasures`, ...(result.lamps > 0 ? [`🔦 ${result.lamps - result.lampsLeft} of ${result.lamps} lights used`] : [])]}
         note={lesson} kind="My sonar is a pretend guessing machine made of a few simple rules, not a real AI. It always tells you when it isn’t sure. Not every AI does!"
         actions={[...(next && stars > 0 ? [{ label: `Next: ${next.name}`, onClick: () => { setDive(next); setResult(null); setRun((n) => n + 1); }, primary: true }] : []), { label: 'Dive again', icon: <RotateCcw />, onClick: () => { setResult(null); setRun((n) => n + 1); }, primary: !(next && stars > 0) }, { label: 'Dives', onClick: () => { setDive(null); setResult(null); } }, { label: 'All games', icon: <ArrowLeft />, onClick: onExit }]}>

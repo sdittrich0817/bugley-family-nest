@@ -92,7 +92,7 @@ export function StoryBlanksRound({ state, band = 'explorers', stage, busy, error
           <p className="text-sm font-bold text-muted-foreground">YOUR TURN · WORD {state.words.length + 1} OF 3</p>
           <div className="story-paper p-5 font-display text-2xl leading-relaxed">{blank.before} <span className="inline-block min-w-20 border-b-4 border-primary text-center text-muted-foreground">?</span>{blank.after}</div>
           <p className="font-display text-lg">Keep my guess or surprise me!</p>
-          <div className="grid grid-cols-3 gap-2">{[blank.examples[0], ...blank.surprises].filter((w) => w !== undefined).map((w, i) => <Button key={w.word} variant="outline" disabled={busy} className={cn('h-auto min-w-0 flex-col whitespace-normal rounded-lg px-2 py-3 leading-snug', young ? 'min-h-28 text-base' : 'min-h-24')} onClick={() => onMove({ word: w.word })}>
+          <div className="grid grid-cols-3 gap-2">{[blank.examples[0], ...blank.surprises].filter((w) => w !== undefined).map((w, i) => <Button key={w.word} variant="outline" disabled={busy} className={cn('game-tile h-auto min-w-0 flex-col whitespace-normal px-2 py-3 leading-snug', i === 0 && 'story-guess-tile', young ? 'min-h-28 text-base' : 'min-h-24')} onClick={() => onMove({ word: w.word })}>
             <span className={young ? 'text-4xl' : 'text-3xl'} aria-hidden>{w.emoji}</span>{w.word}<span className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">{i === 0 ? 'Bugley’s guess' : 'Surprise'}</span>
           </Button>)}</div>
           <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim()) onMove({ word: text }); }}>

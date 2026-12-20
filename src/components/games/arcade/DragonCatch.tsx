@@ -93,7 +93,7 @@ export function DragonCatch({ stage, band, onExit, random }: { stage: Stage; ban
 
   if (phase === 'done') {
     const changes = weightChanges(flightStart, weights), t = dragonTakeaway({ checked: sum.right, corrections: sum.corrections, changes });
-    return <GameFinish art={valley} stage={stage} mood={expired ? 'happy' : 'celebrating'} title={expired ? 'Time to land!' : good >= rules.goal ? 'Dragon album complete!' : 'What a dragon adventure!'} testId="dragon-done"
+    return <GameFinish art={valley} stage={stage} mood={expired ? 'happy' : 'celebrating'} title={expired ? 'Time to land!' : good >= rules.goal ? 'Dragon album complete!' : 'What a dragon adventure!'} testId="dragon-done" brief={rules.band === 'sprouts'}
       stats={[`📸 ${good} of ${rules.goal} dragon photos · ${sum.corrections} camera ${sum.corrections === 1 ? 'mistake' : 'mistakes'} caught`]} note={t}
       kind="Dragon Eye is a pretend practice camera inside this game. It adds up points for clues, and your corrections change the points. A few examples never make it perfect, and real AI can be fooled by look-alikes too."
       actions={[{ label: changes.length || flights > 1 ? 'Next flight: test Dragon Eye' : 'Fly again', icon: <RotateCcw />, onClick: () => start(), primary: true }, ...(changes.length > 0 || flights > 1 ? [{ label: 'Start over with a fresh camera', onClick: () => start(true) }] : []), { label: 'All games', icon: <ArrowLeft />, onClick: onExit }]}>
