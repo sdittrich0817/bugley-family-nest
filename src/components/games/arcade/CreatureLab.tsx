@@ -87,7 +87,7 @@ export function CreatureLab({ childId, stage, band, onExit }: { childId: string;
   const [free, setFree] = useState(false);
   if (free) return <div className="space-y-3"><Button size="sm" variant="outline" onClick={() => setFree(false)}>← Glowbugs</Button><FreeLab childId={childId} stage={stage} band={band} /></div>;
   return <div className="space-y-4">
-    <TeachLab stage={stage} onExit={onExit} onWin={() => updateProgress(childId, (q) => unlockLevel(q, 'creature_lab_v2', 1))} />
+    <TeachLab stage={stage} band={band} onExit={onExit} onWin={() => updateProgress(childId, (q) => unlockLevel(q, 'creature_lab_v2', 1))} />
     <button type="button" onClick={() => setFree(true)} className="flex w-full items-center gap-3 rounded-3xl border-2 border-dashed border-border bg-card p-2 text-left text-sm transition hover:border-primary">
       <CreatureArt c={START} size={40} /><span className="font-display">Free Mix Lab: build your own creatures</span>
     </button>

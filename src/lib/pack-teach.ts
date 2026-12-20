@@ -31,8 +31,10 @@ export const SCENES: Scene[] = [
 export const TEACH_COUNT = 6;
 export const TEST_COUNT = 6;
 
-/** Bugley's guess: each example votes; same kind counts 2, same color counts 1. Ties guess "yes". */
-export function guess(examples: Example[], item: Item): { yes: boolean; because?: Example; clue?: 'kind' | 'color' } {
+/** Bugley's guess: a thing he was shown is remembered exactly; otherwise each example votes (same kind 2, same color 1). Ties guess "yes". */
+export function guess(examples: Example[], item: Item): { yes: boolean; because?: Example; clue?: 'kind' | 'color' | 'same' } {
+  const same = [...examples].reverse().find((e) => e.item.name === item.name);
+  if (same) return { yes: same.yes, because: same, clue: 'same' };
   let score = 0, best: Example | undefined, bestPts = 0;
   for (const e of examples) {
     const pts = (e.item.kind === item.kind ? 2 : 0) + (e.item.color === item.color ? 1 : 0);
@@ -45,9 +47,38 @@ export function guess(examples: Example[], item: Item): { yes: boolean; because?
   return { yes, because, clue: because.item.kind === item.kind ? 'kind' : 'color' };
 }
 
-export function deal(scene: Scene, rand: () => number = Math.random): { teach: Item[]; test: Item[] } {
+export function deal(scene: Scene, rand: () => number = Math.random, teach = TEACH_COUNT, test = TEST_COUNT): { teach: Item[]; test: Item[] } {
   const s = [...scene.items].map((x) => [rand(), x] as const).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
-  return { teach: s.slice(0, TEACH_COUNT), test: s.slice(TEACH_COUNT, TEACH_COUNT + TEST_COUNT) };
+  return { teach: s.slice(0, teach), test: s.slice(teach, teach + test) };
 }
 
-export const packStars = (right: number) => (right >= 5 ? 3 : right >= 3 ? 2 : 1);
+export const packStars = (right: number, total = TEST_COUNT) => (right / total >= 0.8 ? 3 : right / total >= 0.5 ? 2 : 1);
+
+// ---------- age-band rules ----------
+export const TEACH_ROUND_MS = 240_000;
+/** choose: the child picks which things to show Bugley. lessons: extra examples allowed after Bugley's first try. */
+export type TeachRules = { teach: number; test: number; lessons: number; choose: boolean };
+export function teachRules(band?: string): TeachRules {
+  if (band === 'sprouts') return { teach: 4, test: 4, lessons: 1, choose: false };
+  if (band === 'builders') return { teach: 5, test: 7, lessons: 1, choose: true };
+  return { teach: TEACH_COUNT, test: TEST_COUNT, lessons: 2, choose: false };
+}
+
+// ---------- Bugley's quiz ----------
+/** One quiz card: the child's real answer, Bugley's guess from the examples alone, and why. */
+export type Marked = Example & { guess: boolean; right: boolean; because?: Example | undefined; clue?: 'kind' | 'color' | 'same' | undefined };
+export function mark(examples: Example[], answers: Example[]): Marked[] {
+  return answers.map((a) => { const g = guess(examples, a.item); return { ...a, guess: g.yes, right: g.yes === a.yes, because: g.because, clue: g.clue }; });
+}
+export const rightCount = (examples: Example[], answers: Example[]) => mark(examples, answers).filter((m) => m.right).length;
+/** The most quiz cards any single extra lesson (one of the missed cards) could get right. */
+export function bestLesson(examples: Example[], answers: Example[]): number {
+  const missed = mark(examples, answers).filter((m) => !m.right);
+  return Math.max(rightCount(examples, answers), ...missed.map((m) => rightCount([...examples, { item: m.item, yes: m.yes }], answers)));
+}
+/** Why Bugley guessed that, in words a child can check against what they showed him. */
+export function whyLine(m: { item: Item; because?: Example | undefined; clue?: 'kind' | 'color' | 'same' | undefined }): string {
+  if (!m.because || !m.clue) return 'I never saw anything like it, so I just guessed!';
+  if (m.clue === 'same') return `You showed me the ${m.item.name} ${m.item.emoji}, so I remember it!`;
+  return m.clue === 'kind' ? `It goes with the ${m.because.item.name} ${m.because.item.emoji} you showed me. Both are ${m.item.kind}.` : `It’s ${m.item.color} like the ${m.because.item.name} ${m.because.item.emoji} you showed me.`;
+}

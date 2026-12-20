@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Brain, Check, HelpCircle, RotateCcw, Sparkles, Volume2, X } from 'lucide-react';
+import { ArrowLeft, Brain, Check, HelpCircle, Repeat, RotateCcw, Sparkles, Volume2, X } from 'lucide-react';
+import { GuessDetective } from './GuessDetective';
 import { Button } from '@/components/ui/button';
 import { Bugley } from '@/components/brand/Bugley';
 import { THINGS, QUESTIONS, MAX_QUESTIONS, ROUND_MS, narrow, nextQuestion, separatingQuestion, type Answer, type ClueAnswer, type Thing } from '@/lib/guess-garden';
@@ -9,8 +10,8 @@ import garden from '@/assets/games/world-guesses.jpg';
 
 type Phase = 'pick' | 'ask' | 'guess' | 'reveal' | 'done';
 type Stage = NonNullable<React.ComponentProps<typeof Bugley>['stage']>;
-export function BugleyGuesses({ stage, onExit }: { stage: Stage; onExit: () => void }) {
-  const [phase, setPhase] = useState<Phase>('pick');
+export function BugleyGuesses({ stage, band, random, onExit }: { stage: Stage; band?: string | undefined; random?: (() => number) | undefined; onExit: () => void }) {
+  const [phase, setPhase] = useState<Phase>('pick'), [swapped, setSwapped] = useState(false);
   const [pool, setPool] = useState(THINGS);
   const [history, setHistory] = useState<ClueAnswer[]>([]);
   const [previous, setPrevious] = useState<Thing[]>([]);
@@ -23,9 +24,9 @@ export function BugleyGuesses({ stage, onExit }: { stage: Stage; onExit: () => v
   const last = history.at(-1);
   const lastQuestion = QUESTIONS.find(x => x.id === last?.id);
   const removed = previous.filter(t => !pool.includes(t));
-  useScrollTopOn(phase);
+  useScrollTopOn(`${phase}-${swapped}`);
   useEffect(() => {
-    if (started === null || phase === 'done' || phase === 'pick') return;
+    if (swapped || started === null || phase === 'done' || phase === 'pick') return;
     const timer = window.setTimeout(() => { setExpired(true); setPhase('done'); }, Math.max(0, ROUND_MS - (Date.now() - started)));
     return () => window.clearTimeout(timer);
   }, [started, phase]);
@@ -55,9 +56,10 @@ export function BugleyGuesses({ stage, onExit }: { stage: Stage; onExit: () => v
       <img src={garden} width={1536} height={1024} alt="A colorful treehouse with a giant telescope and floating discoveries" className="h-52 w-full object-cover sm:h-64" />
       <div className="guess-title absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-4"><div><p className="text-xs font-bold">THE GUESSING GARDEN</p><h2 className="mt-1 text-3xl">Bugley Guesses</h2></div><div className="shrink-0 arcade-bob"><Bugley size={112} stage={stage} expression={phase==='done' && correct ? 'celebrating' : 'curious'} glow /></div></div>
     </section>
-    <ol className="flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm font-bold">{['Keep a secret','Give me clues','Check my guess'].map((step,i)=><li key={step} className={cn('flex items-center gap-2', (phase==='pick'?0:phase==='ask'?1:2)===i?'text-foreground':'text-muted-foreground')}><span className="grid size-7 place-items-center rounded-full bg-primary text-primary-foreground">{i+1}</span>{step}</li>)}</ol>
+    <ol className="flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm font-bold">{(swapped?['Bugley keeps a secret','You pick the clues','Find the picture']:['Keep a secret','Give me clues','Check my guess']).map((step,i)=><li key={step} className={cn('flex items-center gap-2', (swapped?1:phase==='pick'?0:phase==='ask'?1:2)===i?'':'opacity-60')}><span className="grid size-7 place-items-center rounded-full bg-primary text-primary-foreground">{i+1}</span>{step}</li>)}</ol>
+    {swapped ? <GuessDetective stage={stage} band={band} random={random} onSwap={()=>{reset();setSwapped(false);}} onExit={onExit}/> : <>
     <div className="flex items-center gap-3" aria-live="polite"><Brain className="hidden size-8 shrink-0 text-leaf-foreground sm:block"/><p className="flex-1 font-display text-xl leading-snug">{line}</p><Button size="icon" variant="outline" aria-label="Hear Bugley" title="Hear Bugley" onClick={speak}><Volume2/></Button></div>
-    {phase==='pick' && <><Tiles/><div className="flex justify-center"><Button size="lg" className="min-h-14 whitespace-normal text-lg" onClick={()=>{setStarted(Date.now());setPhase('ask');}}><Sparkles/>I’ve got my secret!</Button></div></>}
+    {phase==='pick' && <><Tiles/><div className="flex justify-center"><Button size="lg" className="min-h-14 whitespace-normal text-lg" onClick={()=>{setStarted(Date.now());setPhase('ask');}}><Sparkles/>I’ve got my secret!</Button></div><div className="flex flex-wrap items-center justify-center gap-3 border-t border-border pt-4"><p className="font-bold">Or swap places: Bugley keeps the secret and YOU ask the clues.</p><Button size="lg" variant="outline" className="min-h-14 whitespace-normal" onClick={()=>setSwapped(true)}><Repeat/>I’ll be the detective!</Button></div></>}
     {phase==='ask' && q && <>
       <div className="guess-question step-enter flex flex-col items-center gap-3 py-6 text-center" key={q.id}><span className="text-6xl" aria-hidden="true">{q.emoji}</span><p className="text-xs font-bold text-muted-foreground">QUESTION {history.length+1} / {MAX_QUESTIONS}</p><h3 className="text-2xl">{q.text}</h3><div className="grid w-full max-w-lg grid-cols-3 gap-2 px-2"><Button size="lg" className="h-16 px-2 text-lg" onClick={()=>answer('yes')}><Check/>Yes</Button><Button size="lg" variant="secondary" className="h-16 px-2 text-lg" onClick={()=>answer('no')}><X/>No</Button><Button size="lg" variant="outline" className="h-16 whitespace-normal px-2" onClick={()=>answer('unsure')}><HelpCircle/>Not sure</Button></div></div>
       <section className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="flex items-center gap-2 text-lg"><Brain/>Inside Bugley’s brain</h3><span className="font-display text-sm">{THINGS.length} → {pool.length} possibilities</span></div>
@@ -68,6 +70,7 @@ export function BugleyGuesses({ stage, onExit }: { stage: Stage; onExit: () => v
     </>}
     {phase==='guess' && <div className="space-y-4 text-center"><div className="guess-question py-6"><span className="block text-8xl">{guessed?.emoji ?? '🌀'}</span><h3 className="mt-3 text-3xl capitalize">{guessed?.name ?? 'A surprising secret!'}</h3><p className="mt-2 text-sm">{pool.length} {pool.length===1?'picture fits':'pictures fit'} your clues.</p></div><div className="flex flex-wrap justify-center gap-3">{guessed && <Button size="lg" onClick={()=>{setCorrect(true);setReal(guessed);setPhase('done');}}><Check/>You got it!</Button>}<Button size="lg" variant="outline" onClick={()=>setPhase('reveal')}><X/>{guessed ? 'Not my secret!' : 'Show my secret'}</Button></div></div>}
     {phase==='reveal' && <><Tiles choose={t=>{setReal(t);setCorrect(false);setPhase('done');}}/><Button variant="outline" className="w-full" onClick={()=>{setReal(null);setPhase('done');}}>Mine isn’t in these pictures</Button></>}
-    {phase==='done' && <section className="space-y-5 py-5 text-center step-enter"><span className="block text-7xl">{expired ? '🌱' : real?.emoji ?? '✨'}</span><h3 className="text-3xl">{expired ? 'Clue break!' : correct ? 'Secret discovered!' : 'You stumped Bugley!'}</h3>{real && <p className="font-display text-lg">Your secret: {real.name}</p>}<div className="bg-play-mint px-4 py-5 text-sm leading-relaxed"><strong className="flex items-center justify-center gap-2 text-base"><Brain/>AI discovery</strong><p className="mx-auto mt-2 max-w-lg">{correct ? `Your answers narrowed ${THINGS.length} pictures to ${pool.length}. That’s how a decision tree works: each clue makes a smaller branch!` : missing ? `A clue I could check next time: “${missing.text}” Good questions help a computer tell similar things apart.` : 'I can only choose from pictures I know. A computer can miss things, especially when its examples or clues are missing.'}</p></div><div className="flex flex-wrap justify-center gap-3"><Button size="lg" onClick={reset}><RotateCcw/>Play again</Button><Button size="lg" variant="outline" onClick={onExit}><ArrowLeft/>All games</Button></div></section>}
+    {phase==='done' && <section className="space-y-5 py-5 text-center step-enter"><span className="block text-7xl">{expired ? '🌱' : real?.emoji ?? '✨'}</span><h3 className="text-3xl">{expired ? 'Clue break!' : correct ? 'Secret discovered!' : 'You stumped Bugley!'}</h3>{real && <p className="font-display text-lg">Your secret: {real.name}</p>}<div className="bg-play-mint px-4 py-5 text-sm leading-relaxed"><strong className="flex items-center justify-center gap-2 text-base"><Brain/>AI discovery</strong><p className="mx-auto mt-2 max-w-lg">{correct ? `Your answers narrowed ${THINGS.length} pictures to ${pool.length}. That’s how a decision tree works: each clue makes a smaller branch!` : missing ? `A clue I could check next time: “${missing.text}” Good questions help a computer tell similar things apart.` : 'I can only choose from pictures I know. A computer can miss things, especially when its examples or clues are missing.'}</p></div><div className="flex flex-wrap justify-center gap-3"><Button size="lg" onClick={reset}><RotateCcw/>Play again</Button><Button size="lg" variant="outline" onClick={()=>setSwapped(true)}><Repeat/>Swap: I’ll be the detective!</Button><Button size="lg" variant="outline" onClick={onExit}><ArrowLeft/>All games</Button></div></section>}
+    </>}
   </div>;
 }

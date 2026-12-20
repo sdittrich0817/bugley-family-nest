@@ -66,3 +66,32 @@ export function nextQuestion(pool: Thing[], history: ClueAnswer[]) {
 export function separatingQuestion(a: Thing, b: Thing) {
   return QUESTIONS.find(q => a.clues.includes(q.id) !== b.clues.includes(q.id));
 }
+// ---------- Swap roles: the child is the detective ----------
+export type Question = typeof QUESTIONS[number];
+/** A perfect splitter halves 30 pictures five times. */
+export const DETECTIVE_PAR = 5;
+export type SplitGrade = 'great' | 'ok' | 'small';
+/** Judges the question itself (how evenly it splits what is left), never the luck of the answer. */
+export function splitGrade(pool: Thing[], id: string): SplitGrade {
+  const yes = pool.filter(t => t.clues.includes(id)).length, share = Math.min(yes, pool.length - yes) / Math.max(1, pool.length);
+  return share >= 0.35 ? 'great' : share >= 0.15 ? 'ok' : 'small';
+}
+/** Clue questions to choose from: always the best splitter and the weakest useful one, plus some in between, shuffled. */
+export function offerQuestions(pool: Thing[], asked: string[], count: number, random: () => number = Math.random): Question[] {
+  const useful = QUESTIONS.filter(q => !asked.includes(q.id))
+    .map(q => ({ q, yes: pool.filter(t => t.clues.includes(q.id)).length }))
+    .filter(({ yes }) => yes > 0 && yes < pool.length)
+    .sort((a, b) => Math.abs(pool.length / 2 - a.yes) - Math.abs(pool.length / 2 - b.yes)).map(x => x.q);
+  if (useful.length <= count) return useful;
+  const best = useful[0], worst = useful[useful.length - 1], middle = useful.slice(1, -1);
+  const picks: Question[] = [];
+  while (picks.length < count - 2 && middle.length) { const [q] = middle.splice(Math.floor(random() * middle.length), 1); if (q) picks.push(q); }
+  const out = [best, worst, ...picks].filter((q): q is Question => !!q);
+  for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); const a = out[i], b = out[j]; if (a && b) { out[i] = b; out[j] = a; } }
+  return out;
+}
+/** Explorers see a split picture and three clues; Builders get five clues and work the split out themselves. */
+export function detectiveRules(band?: string) { return band === 'builders' ? { choices: 5, hint: false } : { choices: 3, hint: true }; }
+export function detectiveVerdict(count: number): string {
+  return count <= DETECTIVE_PAR ? 'That’s as fast as my splitter brain!' : count <= DETECTIVE_PAR + 3 ? 'Nice detective work! Clues that split the pictures in half get there even faster.' : 'You found it! Next time, look for clues that cross out about half the pictures.';
+}

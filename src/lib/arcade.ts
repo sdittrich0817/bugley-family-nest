@@ -16,12 +16,12 @@ export type ArcadeGame = { id: ArcadeId; name: string; line: string; categories:
 
 export const ARCADE_GAMES: ArcadeGame[] = [
   { id: 'memory_meadow', name: 'Memory Meadow', line: 'Find the bug twins. Teach Bugley which little details matter!', categories: ['puzzles', 'ai'], engine: 'memory', controls: 'Flip leaves to find identical bugs' },
-  { id: 'ocean_quest', name: 'Ocean Quest', line: 'Steer your sub past jellyfish. Can you trust Bugley’s sonar?', categories: ['action', 'ai'], engine: 'ocean', controls: 'Tap the sea, ↑ ↓ or the arrow buttons' },
+  { id: 'ocean_quest', name: 'Ocean Quest', line: 'Dive into dark water. Trust Bugley’s sonar, or shine your light to check?', categories: ['action', 'ai'], engine: 'ocean', controls: 'Tap the sea or ↑ ↓ to steer; L or Space for your light' },
   { id: 'dragon_catch', name: 'Dragon Catch', line: 'Fly through Dragon Valley. Snap dragons and catch the camera’s mistakes!', categories: ['action', 'explore', 'ai'], engine: 'dragon', controls: 'Fly up or down, then snap a photo' },
-  { id: 'creature_lab_v2', name: 'Creature Lab', line: 'Pack lunch, a baseball bag and more. Teach Bugley your picks!', categories: ['creativity', 'explore'], engine: 'creatures', controls: 'Tap parts and colors' },
+  { id: 'creature_lab_v2', name: 'Creature Lab', line: 'Teach Bugley your picks, test him, then fix his mistakes!', categories: ['creativity', 'explore'], engine: 'creatures', controls: 'Tap to choose' },
   { id: 'cosmic_maze', name: 'Cosmic Maze', line: 'Program your rocket with if-then rules, then race Bugley!', categories: ['puzzles', 'explore'], engine: 'maze', controls: 'Build rules, then press Go' },
   { id: 'mystery_manor', name: 'Mystery Manor', line: 'A know-it-all robot is always sure. Check the clues and catch its mistakes!', categories: ['ai', 'puzzles'], engine: 'manor', controls: 'Tap clues, then decide' },
-  { id: 'bugley_guesses', name: 'Bugley Guesses', line: 'Keep a picture secret. Watch your clues shrink Bugley’s guesses!', categories: ['ai'], engine: 'guesses', controls: 'Answer yes, no or not sure' },
+  { id: 'bugley_guesses', name: 'Bugley Guesses', line: 'Keep a secret from Bugley, then swap and be the clue detective!', categories: ['ai'], engine: 'guesses', controls: 'Answer clues, then pick your own' },
   { id: 'doodle_duel', name: 'Doodle Duel', line: 'Draw it fast. Can Bugley guess it?', categories: ['ai', 'creativity'], engine: 'play', controls: 'Draw with finger or mouse' },
   { id: 'story_blanks', name: 'Silly Story Blanks', line: 'Surprise Bugley’s word guesses. Make a laugh-out-loud story!', categories: ['ai', 'creativity'], engine: 'play', controls: 'Tap or type' },
 ];
