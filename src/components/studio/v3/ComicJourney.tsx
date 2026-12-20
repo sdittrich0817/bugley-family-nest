@@ -1644,6 +1644,12 @@ export function ComicJourney({
       ) : (
         <>
           <h1 className="break-words text-3xl">{project.title}</h1>
+          {!!project.details.bookId && !!project.workspace.recap && !project.details.finished && (
+            // A later chapter or issue: Bugley's saved "Last time…" reminder stays until the chapter is finished.
+            <p data-chapter-recap className="break-words rounded-2xl border-2 border-primary bg-card p-3 font-semibold">
+              {project.workspace.recap}
+            </p>
+          )}
           {project.kind === "story" && (
             <Button
               variant="secondary"

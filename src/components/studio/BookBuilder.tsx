@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -38,6 +38,7 @@ import {
   type BookFormat,
 } from "@/lib/book";
 import { GENRES } from "@/lib/story";
+import { COMIC_LENGTHS, SPROUTS_LENGTHS, bandOf, defaultCount } from "@/lib/comic-setup";
 import { getStripeEnvironment } from "@/lib/stripe";
 import { cn } from "@/lib/utils";
 import { BugleyStep } from "./BugleyStep";
@@ -121,6 +122,11 @@ export function BookBuilder({
   // book form
   const [chapterTitle, setChapterTitle] = useState("");
   const [newCast, setNewCast] = useState<string[]>([]);
+  // The next chapter's length: the usual start for this age, and the child can change it. Only chapters that open in
+  // Create use it. One id per chapter request, so a retry or second tap can never make two chapters.
+  const [chapterLength, setChapterLength] = useState<number | null>(null);
+  const [moreLengths, setMoreLengths] = useState(false);
+  const chapterKey = useRef<string | null>(null);
   const [bible, setBible] = useState<Bible | null>(null);
   const [author, setAuthor] = useState("");
   const [dedication, setDedication] = useState("");
@@ -315,7 +321,24 @@ export function BookBuilder({
   const pages = bookPageCount(book);
   const rule = PRINT_RULES[book.data.format];
   const left = pagesUntilPrintable(book.data.format, pages);
-  const notInBook = cast.filter((c) => !book.data.characterIds.includes(c.id));
+  // Books whose characters are all approved in the book's look open new chapters in Create (the server decides again).
+  const approvedLook = (c: (typeof cast)[number]) => {
+    const d = c.details as { dna?: string; refs?: string[] } | null;
+    return c.styleKey === book.data.styleKey && !!d?.dna && !!d.refs?.length;
+  };
+  const bookInCreate =
+    book.data.characterIds.length > 0 &&
+    book.data.characterIds.every((id) => cast.some((c) => c.id === id && approvedLook(c)));
+  const inCreate = bookInCreate && newCast.every((id) => cast.some((c) => c.id === id && approvedLook(c)));
+  const length = chapterLength ?? defaultCount(book.data.format, child.age_band);
+  const lengthNoun = book.data.format === "comic" ? "panels" : "pages";
+  const namedLengths =
+    book.data.format === "comic" &&
+    bandOf(child.age_band) === "sprouts" &&
+    !moreLengths &&
+    SPROUTS_LENGTHS.some((l) => l.count === length);
+  // Create keeps one look per book, so only characters drawn in that look can join.
+  const notInBook = cast.filter((c) => !book.data.characterIds.includes(c.id) && (!bookInCreate || approvedLook(c)));
   const ids = book.data.chapterIds.filter((id) => book.chapters.some((c) => c.id === id));
   const move = (i: number, to: number) => {
     const next = [...ids];
@@ -477,6 +500,51 @@ export function BookBuilder({
                 />
               </div>
             )}
+            {inCreate && (
+              <div className="space-y-2" data-chapter-length>
+                <p className="text-sm font-semibold">How many {lengthNoun}?</p>
+                {namedLengths ? (
+                  <>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      {SPROUTS_LENGTHS.map((l) => (
+                        <Button
+                          key={l.count}
+                          type="button"
+                          variant={length === l.count ? "default" : "outline"}
+                          aria-pressed={length === l.count}
+                          disabled={busy}
+                          className="h-auto min-h-14 whitespace-normal text-lg"
+                          onClick={() => setChapterLength(l.count)}
+                        >
+                          {l.label} · {l.count} panels
+                        </Button>
+                      ))}
+                    </div>
+                    <Button type="button" variant="ghost" disabled={busy} onClick={() => setMoreLengths(true)}>
+                      <Plus />
+                      More lengths
+                    </Button>
+                  </>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {(book.data.format === "comic" ? COMIC_LENGTHS : [5, 6, 8, 10, 12]).map((n) => (
+                      <Button
+                        key={n}
+                        type="button"
+                        size="icon"
+                        variant={length === n ? "default" : "outline"}
+                        aria-pressed={length === n}
+                        aria-label={`${n} ${n === 1 ? lengthNoun.slice(0, -1) : lengthNoun}`}
+                        disabled={busy}
+                        onClick={() => setChapterLength(n)}
+                      >
+                        {n}
+                      </Button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
             {chapterStep === 0 && notInBook.length > 0 && book.data.characterIds.length < 3 ? (
               <Button disabled={!chapterTitle.trim()} onClick={() => setChapterStep(1)}>
                 Next
@@ -487,15 +555,20 @@ export function BookBuilder({
                 disabled={busy || !chapterTitle.trim()}
                 onClick={() =>
                   void run(async () => {
+                    chapterKey.current ??= crypto.randomUUID();
                     const r = await start({
                       data: {
                         childId: child.id,
                         bookId: book.id,
                         title: chapterTitle,
                         newCharacterIds: newCast,
+                        chapterId: chapterKey.current,
+                        ...(inCreate ? { count: length } : {}),
                         environment: env,
                       },
                     });
+                    chapterKey.current = null;
+                    setChapterLength(null);
                     setChapterTitle("");
                     setNewCast([]);
                     setChapterStep(0);

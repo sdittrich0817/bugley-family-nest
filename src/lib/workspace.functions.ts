@@ -152,8 +152,10 @@ export const restoreWorkspace = createServerFn({ method: "POST" }).middleware([r
   const lockedStyle = p.details.artLock || p.details.modelLock || p.details.bookId || (p.details.characterIds ?? p.details.characters ?? []).length;
   if (lockedStyle && snap.style_key !== p.styleKey) throw new Error("That version used a different look. Your locked drawings are safe.");
   p.title = snap.title; p.body = snap.body; p.images = snap.images ?? [];
-  p.details = { ...snap.details, ...(p.details.artLock ? { artLock: p.details.artLock } : {}), ...(p.details.modelLock ? { modelLock: p.details.modelLock } : {}), ...(p.details.bookId ? { bookId: p.details.bookId } : {}), ...(p.details.castSnapshot ? { castSnapshot: p.details.castSnapshot } : {}) };
+  p.details = { ...snap.details, ...(p.details.artLock ? { artLock: p.details.artLock } : {}), ...(p.details.modelLock ? { modelLock: p.details.modelLock } : {}), ...(p.details.bookId ? { bookId: p.details.bookId } : {}), ...(p.details.castSnapshot ? { castSnapshot: p.details.castSnapshot } : {}), ...(p.details.priorMemory ? { priorMemory: p.details.priorMemory } : {}) };
+  const recap = p.workspace.recap;
   p.workspace = (await import("./workspace")).workspaceOf(p.details, p.body ?? ""); p.styleKey = snap.style_key ?? p.styleKey;
+  if (recap && !p.workspace.recap) p.workspace.recap = recap;
   if (p.kind !== "picture") { const { restoredPaintState } = await import("./comic-continuity"); p.details.paintState = restoredPaintState(p.details.paintState); delete p.details.paintOp; delete p.details.paintStartedAt; }
   if (p.kind === "picture") { p.details.paintState = "done"; p.details.upgradeState = p.details.mode === "final" ? "done" : "ready"; delete p.details.paintOp; }
   await persistWorkspace(context.userId, data.childId, p); return loadWorkspace(context.supabase, context.userId, data.childId, p.id);
