@@ -708,8 +708,16 @@
 .dragon-viewfinder { position:relative; width:100%; height:100%; border:3px dashed var(--dragon-outline); border-radius:8px; background:var(--dragon-shade); }
 .dragon-subject { position:relative; width:100%; height:100%; }
 .dragon-subject img { width:100%; height:100%; object-fit:contain; }
-.dragon-rock img { filter:grayscale(.9); }
-.dragon-leaf img { filter:hue-rotate(20deg); }
+.dragon-stone-dragon { --dragon-fx:grayscale(.95) contrast(.9); }
+.dragon-leaf-dragon { --dragon-fx:hue-rotate(-55deg); }
+.dragon-red-dragon { --dragon-fx:hue-rotate(170deg) saturate(1.3); }
+.dragon-subject img { filter:var(--dragon-fx,none); }
+.dragon-baby-dragon img { scale:.6; }
+.dragon-far-dragon img { scale:.42; opacity:.85; }
+.dragon-bug img { scale:.6; }
+.dragon-disguise-b { right:auto; left:8%; bottom:auto; top:14%; }
+.dragon-tag { position:absolute; left:0; right:0; bottom:-22px; text-align:center; font-size:12px; font-weight:800; color:var(--dragon-ink); background:var(--dragon-paper); border-radius:4px; }
+.dragon-far .dragon-subject,.dragon-far .dragon-decoy { filter:blur(2.5px); }
 .dragon-disguise { position:absolute; bottom:0; right:0; font-size:38px; }
 .dragon-decoy { display:grid; place-items:center; width:100%; height:100%; font-size:78px; line-height:1; }
 .dragon-scene-note { position:absolute; top:10px; left:50%; translate:-50% 0; width:max-content; max-width:95%; border-radius:6px; background:var(--dragon-paper); color:var(--dragon-ink); padding:6px 12px; font-weight:800; text-align:center; }
@@ -754,6 +762,17 @@
 .meadow-lights { position:absolute; bottom:4px; left:0; right:0; display:flex; gap:30px; justify-content:center; font-size:28px; color:var(--meadow-outline); }
 .meadow-light-on { color:var(--primary); text-shadow:0 0 12px var(--primary); }
 .meadow-keepsake { width:90px; height:90px; }
+.meadow-grid-3 { grid-template-columns:repeat(3,minmax(0,1fr)); max-width:560px; }
+.meadow-tint-pink.meadow-kind-butterfly,.meadow-tint-pink.meadow-kind-dragonfly { --meadow-tint:90deg; }
+.meadow-tint-green.meadow-kind-butterfly,.meadow-tint-green.meadow-kind-dragonfly { --meadow-tint:270deg; }
+.meadow-tint-gold.meadow-kind-butterfly,.meadow-tint-gold.meadow-kind-dragonfly { --meadow-tint:180deg; }
+.meadow-tint-blue.meadow-kind-bee,.meadow-tint-blue.meadow-kind-ladybug { --meadow-tint:180deg; }
+.meadow-tint-pink.meadow-kind-bee,.meadow-tint-pink.meadow-kind-ladybug { --meadow-tint:270deg; }
+.meadow-tint-green.meadow-kind-bee,.meadow-tint-green.meadow-kind-ladybug { --meadow-tint:90deg; }
+.meadow-bug { filter:hue-rotate(var(--meadow-tint,0deg)); }
+.meadow-bug.meadow-small { scale:.55; }
+.meadow-guess-label { left:0; right:0; text-align:center; background:var(--primary); color:var(--primary-foreground); border-radius:4px; }
+@media(max-width:600px) { .meadow-grid-6 { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @keyframes meadow-pulse { 50% { box-shadow:0 0 20px var(--primary); } }
 @keyframes meadow-pop { 50% { transform:scale(1.05); } }
 @media(max-width:600px) { .meadow-intro { min-height:460px; } .meadow-intro-copy { min-height:460px; max-width:100%; padding:22px; justify-content:flex-end; background:linear-gradient(0deg,var(--meadow-paper) 40%, transparent 75%); } .meadow-intro-copy h2 { font-size:30px; } .meadow-intro-bugs { top:20px; bottom:auto; right:15%; width:70%; justify-content:center; } .meadow-board { min-height:270px; padding:16px 10px 38px; } .meadow-grid { gap:10px; } .meadow-tile { aspect-ratio:.8; border-width:2px; padding:3px; } .meadow-tile-name { font-size:10px; } .meadow-guess-label { font-size:9px; } .meadow-coach { gap:6px; } .meadow-coach > svg { width:75px; height:75px; } .meadow-coach p { font-size:14px; } }
@@ -812,11 +831,11 @@
 .game-adventure .dragon-intro-flyer { width:53%; right:0; }
 .game-adventure .dragon-viewfinder { border-style:solid; border-width:2px; background:var(--dragon-shade); }
 .game-adventure .dragon-photo-focus { background:var(--adventure-paper); }
-.game-adventure .dragon-subject img { filter:drop-shadow(var(--adventure-specimen-shadow)); }
+.game-adventure .dragon-subject img { filter:var(--dragon-fx,brightness(1)) drop-shadow(var(--adventure-specimen-shadow)); }
 .game-adventure .meadow-intro-copy { background:var(--adventure-shade); color:var(--adventure-paper); max-width:52%; min-height:360px; }
 .game-adventure .meadow-intro-bugs { right:3%; width:40%; }
 .game-adventure .meadow-board { padding:30px 24px 46px; }
-.game-adventure .meadow-bug { object-fit:contain; filter:drop-shadow(var(--adventure-specimen-shadow)); }
+.game-adventure .meadow-bug { object-fit:contain; filter:hue-rotate(var(--meadow-tint,0deg)) drop-shadow(var(--adventure-specimen-shadow)); }
 .game-adventure .meadow-tile { border-width:2px; background:var(--adventure-teal); box-shadow:var(--adventure-shadow); }
 .game-adventure .meadow-tile:hover { background:var(--adventure-teal); }
 .game-adventure .meadow-face,.game-adventure .meadow-face:hover { background:var(--adventure-paper); }

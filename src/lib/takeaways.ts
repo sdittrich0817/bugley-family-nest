@@ -5,20 +5,19 @@
  */
 export type Takeaway = { title: string; body: string };
 
-export type MeadowRound = { pairs: number; caught: number; learned: Array<"blue" | "yellow"> };
-const MEADOW_FEATURE = { blue: "wing shape and body length", yellow: "dots and stripes" } as const;
+export type MeadowRound = { pairs: number; caught: number; lucky: number; lessons: string[] };
 
-export function meadowTakeaway({ pairs, caught, learned }: MeadowRound): Takeaway {
-  if (!pairs || !learned.length) return { title: "Twins can be tricky!", body: "Next time, flip two leaves and look at the tiny details. When you find a pair, I learn from you." };
-  const features = learned.map((c) => MEADOW_FEATURE[c]).join(" and ");
-  const caughtLine = caught ? ` You caught ${caught === 1 ? "one of my wrong guesses" : `${caught} of my wrong guesses`}, too.` : "";
-  return { title: "Small details make a big difference.", body: `My little AI matches features, not whole pictures. Your pairs taught me to notice ${features}.${caughtLine} Those details stay with me when we play again!` };
+export function meadowTakeaway({ pairs, caught, lucky, lessons }: MeadowRound): Takeaway {
+  if (!pairs) return { title: "Twins can be tricky!", body: "Next time, flip two leaves and look at the tiny details. When your pair proves my guess wrong, I learn from you." };
+  if (!lessons.length) return { title: "You found the twins!", body: `This time my guesses needed no fixing${lucky ? `, though ${lucky === 1 ? "once" : `${lucky} times`} two leaves looked the same to me and I was just lucky` : ""}. A new meadow can still trick me.` };
+  const caughtLine = caught === 1 ? "You caught one of my wrong guesses." : `You caught ${caught} of my wrong guesses.`;
+  return { title: "Small details make a big difference.", body: `My practice brain only compares the few details it looks at. ${caughtLine} Your pairs taught me this: ${lessons.join("; ")}. New bugs may still need new lessons!` };
 }
 
-export type DragonRound = { checked: number; corrections: number };
+export type DragonRound = { checked: number; corrections: number; changes?: string[] };
 
-export function dragonTakeaway({ checked, corrections }: DragonRound): Takeaway {
-  if (corrections > 0) return { title: "You caught the camera’s mistakes!", body: `My practice camera would have guessed wrong ${corrections === 1 ? "once" : `${corrections} times`}, and your checks fixed it. Even a very sure guess can be wrong!` };
-  if (checked > 0) return { title: "You taught Dragon Eye!", body: "Your checked pictures help my practice camera recognize those shapes next flight. I can still miss new ones." };
-  return { title: "Dragon Eye is still learning.", body: "Next flight, snap a picture and tell me what you see. Your answers help my practice camera learn." };
+export function dragonTakeaway({ checked, corrections, changes = [] }: DragonRound): Takeaway {
+  if (corrections > 0) return { title: "You caught the camera’s mistakes!", body: `My practice camera guessed wrong ${corrections === 1 ? "once" : `${corrections} times`}, and your checks fixed it.${changes.length ? ` Now ${changes.slice(0, 3).join(", ")}.` : ""} Even a very sure guess can be wrong, and it can still be fooled by something new!` };
+  if (checked > 0) return { title: "You checked Dragon Eye!", body: "You looked for yourself instead of just trusting my practice camera. It needed no fixing this flight, but it can still miss new things." };
+  return { title: "Dragon Eye is still learning.", body: "Next flight, snap a picture and tell me what you see. When you prove my practice camera wrong, it changes how it counts its clues." };
 }

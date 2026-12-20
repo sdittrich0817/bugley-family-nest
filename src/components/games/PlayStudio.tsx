@@ -62,7 +62,7 @@ function GameRound({session,game,stickers,onDone,onLibrary,handoff,onExit}:{sess
  const environment=getStripeEnvironment(),kid=session.kid,left=Math.max(0,Math.ceil((new Date(session.endsAt).getTime()-now)/1000));
  const voice=useVoiceInput(t=>{if(game==='creature_lab'&&text&&!second)setSecond(t);else setText(t);});useScrollTopOn(`${state.turn}|${ready}`);
  const [choicePage,setChoicePage]=useState(0);
- const ask=game==='creature_lab'?'What two things should we mix?':game==='story_blanks'?BLANKS[state.words.length]?.ask??'Your silly story!':`Draw a ${doodleTarget(state.turn)}!`;
+ const ask=game==='creature_lab'?'What two things should we mix?':game==='story_blanks'?BLANKS[state.words.length]?.ask??'Your silly story!':`Draw this: ${doodleTarget(state)}!`;
  useEffect(()=>{if(kid.age_band==='sprouts'&&ready)speak(ask);},[ask,ready,kid.age_band]);
  async function finish(){if(finishing.current||busyRef.current)return;finishing.current=true;setEnding(true);try{onDone(await finishPlay({data:{childId:kid.id,sessionId:session.id,environment}}));}catch(e){finishing.current=false;setEnding(false);setError(e instanceof Error?e.message:'Couldn’t save results.');}}
  useEffect(()=>{const update=()=>setNow(Date.now());const timer=setInterval(update,250);document.addEventListener('visibilitychange',update);return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',update);};},[]);

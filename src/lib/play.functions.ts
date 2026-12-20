@@ -4,6 +4,7 @@ import { requireKidOrParentAuth } from './kid-device-auth';
 import { requireParentDevice } from './parent-device.functions';
 import { familyHasAccess } from './billing.functions';
 import { BLANKS, comboKey, DOODLE_TURNS, doodlePoints, doodleTarget, initialPlayState, normalizeWord, PLAY_KEYS, playSeconds, playAllowed, type PlayState } from './play';
+import { drawDoodleWords, savedDoodleWords } from './doodle-words';
 import { caseSchema, dashSchema, defaultDash, firstGuess, SECRETS } from './play-extra';
 import { STARTER_CREATURES, STARTER_STICKERS } from './stickers';
 import { acceptStoryWord, storyWorld } from './story-blanks';
@@ -48,6 +49,12 @@ export const getPlayHome=createServerFn({method:'POST'}).middleware([requireKidO
 export const startPlay=createServerFn({method:'POST'}).middleware([requireKidOrParentAuth]).inputValidator((i:unknown)=>z.object({childId:id,game:z.enum(PLAY_KEYS),environment,dash:dashSchema.optional(),heroId:id.optional(),remixId:id.optional()}).parse(i)).handler(async({data,context})=>{
   const kid=await child(context,data.childId,data.environment);if(!playAllowed(data.game,kid.age_band as any))throw new Error('Pick another game for your age.');
   const a=await admin(),state=initialPlayState();let hidden:Record<string,unknown>={},heroUrl='';
+  if(data.game==='doodle_duel'){
+   // The server alone chooses this round's words and saves them with the round; nothing the browser sends can pick or change them.
+   const {data:recent}=await a.from('play_sessions').select('state').eq('parent_id',context.userId).eq('child_id',kid.id).eq('game','doodle_duel').order('started_at',{ascending:false}).limit(3);
+   const seen=(recent??[]).flatMap((r:{state:unknown})=>savedDoodleWords((r.state as {doodleWords?:unknown}|null)?.doodleWords,DOODLE_TURNS)??[]);
+   state.doodleWords=drawDoodleWords(kid.age_band as any,seen);
+  }
   if(data.game==='bugley_guesses'){state.guess=firstGuess();hidden['secret']=SECRETS[Math.floor(Math.random()*SECRETS.length)];}
   if(data.game==='mystery_manor'){const {data:cases}=await a.from('manor_cases').select('content').eq('active',true).limit(100);const row=cases?.[Math.floor(Math.random()*(cases?.length??0))];if(!row)throw new Error('New mysteries are coming soon. Pick another game!');const c=caseSchema.parse(row.content);state.manor={title:c.title,intro:c.intro,rooms:c.rooms};state.visited=[];hidden['case']=c;}
   if(data.game==='glow_dash'){
@@ -75,7 +82,7 @@ export const playMove=createServerFn({method:'POST'}).middleware([requireKidOrPa
       const image=renderDoodle(data.strokes);
       const check=await aiObject(z.object({safe:z.boolean(),personal:z.boolean()}),'Check this in-app child drawing. safe=false for sexual, hateful, violent, or harmful content. personal=true for names, addresses, contact details or other personal information.','Check this drawing before guessing.',image);
       if(!check?.safe||check.personal){await a.from('studio_events').insert({parent_id:context.userId,child_id:kid.id,source:'doodle',decision:'unsafe',input:'[in-app drawing blocked]',reply:'Try a friendly object.'});throw new Error('Let’s draw a friendly object instead.');}
-      const target=doodleTarget(state.turn);
+      const target=doodleTarget(state);
       const verdict=await aiObject(z.object({guesses:z.array(z.object({name:z.string().max(30),pct:z.number().min(0).max(100)})).min(1).max(3),noticed:z.array(z.string().max(40)).max(3),matches:z.boolean(),tip:z.string().max(80)}),'You are Bugley, a friendly firefly guessing a child\'s doodle. Think like a simple picture-recognizing AI. Return up to 3 short kid-safe object names you think it could be, most likely first, with confidence percentages adding to about 100. noticed: up to 3 tiny phrases (max 5 words) describing the shapes you actually see, e.g. "a big circle", "lines sticking out". matches=true only if your top guess reasonably is the target. tip: if not matching, one short friendly idea of a shape to add that would help you see the target, without naming the target; otherwise empty. Never personal names.','Target: '+target+(state.doodleTried?.length?'. Already guessed wrong (do not repeat these as your top guess unless nothing else fits): '+state.doodleTried.join(', '):''),image);if(!verdict)throw new Error('I couldn’t see that doodle right now.');
       await safe(context,kid,[...verdict.guesses.map(g=>g.name),...verdict.noticed,verdict.tip].join(' '));
       const tried:string[]=state.doodleTried??[];const norm=(x:string)=>normalizeWord(x).replace(/s$/,'');
@@ -96,7 +103,7 @@ export const playMove=createServerFn({method:'POST'}).middleware([requireKidOrPa
         if(!state.storyWorld)throw new Error('Pick your story first.');
         const next=acceptStoryWord(storyWorld(state.storyWorld),state.words,data.text);
         state={...state,...next,feedback:'Your word is in the story!',solved:true};score+=1;
-      }else {const word=doodleTarget(state.turn);const correct=normalizeWord(data.text)===word;state={...state,feedback:correct?'You guessed it!':`It was a ${word}!`,solved:correct};if(correct)score+=2;}
+      }else {const word=doodleTarget(state);const correct=normalizeWord(data.text)===word;state={...state,feedback:correct?'You guessed it!':`It was a ${word}!`,solved:correct};if(correct)score+=2;}
       state={...state,moves:state.moves+1};
     }
     const {error}=await a.from('play_sessions').update({state:JSON.parse(JSON.stringify(state)),score,version:r.version+1,busy:false}).eq('id',r.id).eq('version',r.version);if(error)throw new Error('Your move couldn’t save.');

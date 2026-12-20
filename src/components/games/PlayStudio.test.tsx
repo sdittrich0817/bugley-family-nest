@@ -34,6 +34,23 @@ describe('Doodle guessing control',()=>{
  });
 });
 
+describe('Doodle words come from the round',()=>{
+ afterEach(()=>{cleanup();vi.clearAllMocks();});
+ it('shows the word the server saved for this turn and says a real AI is looking',async()=>{
+  const state={turn:1,moves:0,words:[],doodleWords:['owl','umbrella','tent']};
+  calls.start.mockResolvedValue({id:'round',endsAt:new Date(Date.now()+240000).toISOString(),state});
+  const qc=new QueryClient({defaultOptions:{queries:{retry:false}}});
+  const child={id:'child',nickname:'Player',age_band:'explorers',bugley_stage:'scout'};
+  render(<QueryClientProvider client={qc}><PlayStudio child={child as any} family={[child as any]} start="doodle_duel"/></QueryClientProvider>);
+  fireEvent.click(screen.getByRole('button',{name:'Let’s play!'}));
+  expect(await screen.findByText('Draw: umbrella')).toBeInTheDocument();
+  expect(screen.getByText('Draw this: umbrella!')).toBeInTheDocument();
+  expect(screen.getByText(/picture 2 of 3/)).toBeInTheDocument();
+  expect(screen.getByText(/a real AI helper looks at your drawing/)).toBeInTheDocument();
+  expect(calls.start.mock.calls[0]?.[0].data).toEqual({childId:'child',game:'doodle_duel',environment:'sandbox',dash:undefined,heroId:undefined,remixId:undefined});
+ });
+});
+
 describe('Replay and exit',()=>{
  afterEach(()=>{cleanup();vi.clearAllMocks();});
  it('offers Play again on the same game and All games to exit',async()=>{

@@ -2,7 +2,7 @@ import { Lightbulb, Sparkles, Eye, Brain } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Bugley } from '@/components/brand/Bugley';
 import { DoodleCanvas } from './DoodleCanvas';
-import { DOODLE_EMOJI, DOODLE_TURNS, doodleTarget, type PlayState, type Stroke } from '@/lib/play';
+import { DOODLE_TURNS, doodlePicture, doodleTarget, type PlayState, type Stroke } from '@/lib/play';
 import { cn } from '@/lib/utils';
 import workshop from '@/assets/games/cover-doodle.jpg';
 
@@ -11,7 +11,7 @@ type Props = { state: PlayState; busy: boolean; disabled: boolean; stage: string
 const MAX_GUESSES = 6;
 
 export function DoodleRound({ state, busy, disabled, stage, strokes, onStrokes, onGuess }: Props) {
-  const target = doodleTarget(state.turn), thought = state.doodle, got = state.drawingGuessed === true;
+  const target = doodleTarget(state), thought = state.doodle, got = state.drawingGuessed === true;
   const used = state.drawGuesses ?? 0, hasInk = strokes.some(s => s.points.length > 1);
   const step = got ? 3 : busy ? 2 : thought ? 3 : 1;
   return <div className="doodle-round space-y-4">
@@ -20,9 +20,10 @@ export function DoodleRound({ state, busy, disabled, stage, strokes, onStrokes, 
       {[['1', 'You draw'], ['2', 'Bugley looks'], ['3', 'See his brain']].map(([n, l], i) => <li key={n} className={cn('flex items-center gap-2 rounded-full border-2 px-3 py-1', step === i + 1 ? 'border-primary bg-primary/20' : 'border-border text-muted-foreground')}><span className="grid size-6 place-items-center rounded-full bg-card">{n}</span>{l}</li>)}
     </ol>
     <div className="flex items-center justify-between gap-3 rounded-lg border-2 border-primary bg-primary/10 px-4 py-3">
-      <div className="flex items-center gap-3"><span className="text-5xl" aria-hidden>{DOODLE_EMOJI[target] ?? '✏️'}</span><div><p className="text-xs font-bold uppercase text-muted-foreground">Secret word · picture {state.turn + 1} of {DOODLE_TURNS}</p><p className="font-display text-2xl capitalize">Draw a {target}</p></div></div>
+      <div className="flex items-center gap-3"><span className="text-5xl" aria-hidden>{doodlePicture(target)}</span><div><p className="text-xs font-bold uppercase text-muted-foreground">Secret word · picture {state.turn + 1} of {DOODLE_TURNS}</p><p className="font-display text-2xl capitalize">Draw: {target}</p></div></div>
       <p className="hidden text-right text-sm text-muted-foreground sm:block">Shhh! Bugley can’t see this card.<br />He only sees your drawing.</p>
     </div>
+    <p className="rounded-md border border-border bg-card px-3 py-2 text-sm"><strong>Real AI at work:</strong> a real AI helper looks at your drawing in this game. It is not one of Bugley’s pretend practice brains, and it can guess wrong.</p>
     <div className="grid items-start gap-4 md:grid-cols-[1fr_minmax(0,18rem)]">
       <div className="relative">
         <DoodleCanvas key={state.turn} disabled={disabled || got} onChange={onStrokes} />
