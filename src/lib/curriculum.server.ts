@@ -21,7 +21,7 @@ export type Store = {
   markSession(childId: string, sessionId: string): Promise<void>;
   markBadge(childId: string, unitId: string): Promise<void>;
   sign(path: string): Promise<string | null>;
-  guard(child: Kid, text: string): Promise<{ decision: string; reply?: string | null }>;
+  guard(child: Kid, text: string): Promise<{ decision: string; reply?: string | null | undefined }>;
   now(): string;
 };
 
@@ -34,14 +34,31 @@ export async function loadOrdered(store: Store, kind: "series" | "news" = "serie
   return out;
 }
 const isLesson = (s: any) => parsePlan(s.script) !== null;
+function readySteps(s:any,band:string){
+  const acts=(s.activities as any[]).filter(a=>a.step!=="campfire");const steps=lessonSteps(acts,band);
+  if(!steps.length || steps.length!==acts.length)throw new Error("This lesson isn’t ready for your age yet.");
+  return steps;
+}
 const anyV2 = (a: any) => (a.activity_versions as any[]).some((v) => claimsV2(v.choices));
-async function childSessions(store: Store, childId: string) { return new Set((await store.sessionRows(childId)).map((r) => r.session_id)); }
+/** Existing session marks remain compatibility progress. For format-2 weeks a mark is trusted only when every
+ * required step has its own server-written response; a direct progress insert can never light a new lesson. */
+async function childSessions(store: Store, childId: string) {
+  const done = new Set((await store.sessionRows(childId)).map((r) => r.session_id));
+  const series = await loadOrdered(store); const child = await store.child(childId);
+  for (const s of series) {
+    const plan = parsePlan(s.script); if (!plan || !done.has(s.id)) continue;
+    const steps = lessonSteps(s.activities, child.age_band);
+    const recs = await records(store, childId, steps.map(st=>st.id));
+    if (!lessonComplete(steps, doneOf(steps, recs, plan.version))) done.delete(s.id);
+  }
+  return done;
+}
 async function records(store: Store, childId: string, ids: string[]) {
   const map = new Map<string, StepRecord>();
   for (const r of await store.responses(childId, ids)) { const rec = parseRecord(r.answer); if (rec) map.set(r.activity_id, rec); }
   return map;
 }
-const doneOf = (steps: LessonStep[], recs: Map<string, StepRecord>) => new Set(steps.filter((s) => recs.get(s.id)?.done).map((s) => s.id));
+const doneOf = (steps: LessonStep[], recs: Map<string, StepRecord>, version: string) => new Set(steps.filter((s) => {const r=recs.get(s.id); return r?.done && r.v===version && r.t===s.item.type;}).map((s) => s.id));
 
 /** A child may open finished chapters, the current one, and any published news side quest — never a locked chapter. */
 async function openSession(store: Store, childId: string, sessionId: string) {
@@ -62,7 +79,12 @@ export async function familyCurriculum(store: Store) {
   const lessonIds = new Set(ordered.filter(isLesson).map((s) => s.id as string));
   const sessSet = new Set(sessions.map((r) => `${r.child_id}:${r.session_id}`));
   const done = familyActivityDone(ordered.filter((s) => !lessonIds.has(s.id)), childIds, activities);
-  for (const id of lessonIds) if (childIds.length && childIds.every((c) => sessSet.has(`${c}:${id}`))) done.add(id);
+  for (const s of ordered.filter(isLesson)) {
+    if (!childIds.length || !childIds.every(c=>sessSet.has(`${c}:${s.id}`))) continue;
+    const plan = parsePlan(s.script)!; const rows=await store.responses(null,(s.activities as any[]).map(a=>a.id as string));
+    const finished=kids.every(k=>{const st=lessonSteps(s.activities,k.age_band);const recs=new Map<string,StepRecord>();for(const r of rows){const rec=parseRecord(r.answer);if(r.child_id===k.id&&rec)recs.set(r.activity_id,rec);}return lessonComplete(st,doneOf(st,recs,plan.version));});
+    if(finished)done.add(s.id);
+  }
   const current = pickCurrentSession(ordered, done);
   let printables: { id: string; title: string; url: string | null }[] = [];
   if (current) printables = await Promise.all((current.printables ?? []).map(async (pr: any) => ({ id: pr.id as string, title: pr.title as string, url: await store.sign(pr.file_path) })));
@@ -74,7 +96,7 @@ export async function familyCurriculum(store: Store) {
   for (const a of activities) { const st = strandOf.get(a.activity_id); if (st) { const mine = (activityCounts[a.child_id] ??= {}); mine[st] = (mine[st] ?? 0) + 1; } }
   const quest: Record<string, { done: number; total: number; next: string | null }> = {};
   for (const c of childIds) {
-    const mine = new Set<string>(sessions.filter((s) => s.child_id === c).map((s) => s.session_id));
+    const mine = await childSessions(store, c);
     const states = questStates(ordered, mine); const nextIdx = states.indexOf("current");
     const next = nextIdx >= 0 ? ordered[nextIdx] : null;
     quest[c] = { done: states.filter((s) => s === "done").length, total: ordered.length, next: next ? (isLesson(next) ? next.title : next.unit.title) : null };
@@ -94,7 +116,7 @@ export async function familyCurriculum(store: Store) {
       const bp = plan.bands[k.age_band as keyof Plan["bands"]]; if (!bp) continue; bands[k.age_band] = bp;
       const steps = lessonSteps(current.activities, k.age_band);
       const recs = new Map<string, StepRecord>();
-      for (const r of answers) { if (r.child_id !== k.id) continue; const rec = parseRecord(r.answer); if (rec) recs.set(r.activity_id, rec); }
+      for (const r of answers) { if (r.child_id !== k.id) continue; const rec = parseRecord(r.answer); if (rec && rec.v===plan.version) recs.set(r.activity_id, rec); }
       const evidence = describeEvidence(bp, steps, recs);
       const missionAt = activities.find((a) => a.child_id === k.id && campfire.includes(a.activity_id))?.completed_at ?? null;
       const day = (iso: string | null) => (iso ? iso.slice(0, 10) : null);
@@ -133,7 +155,7 @@ export type LessonView = {
 };
 function lessonView(s: any, plan: Plan, band: string, recs: Map<string, StepRecord>): LessonView | null {
   const bp = plan.bands[band as keyof Plan["bands"]]; if (!bp) return null;
-  const steps = lessonSteps(s.activities, band); const done = doneOf(steps, recs);
+  const steps = readySteps(s, band); recs = new Map([...recs].filter(([id,r])=>r.v===plan.version && steps.some(st=>st.id===id&&st.item.type===r.t))); const done = doneOf(steps, recs, plan.version);
   const ev = describeEvidence(bp, steps, recs); const qs = questStatus(steps, done);
   return {
     version: plan.version, unit: s.unit.title, unitNumber: s.unit.number, week: s.week_number, title: s.title, topic: plan.topic, question: plan.question, finished: ev.finished,
@@ -149,6 +171,7 @@ export async function questChapter(store: Store, data: { childId: string; sessio
   const s = await openSession(store, child.id, data.sessionId);
   const ids = (s.activities as any[]).map((a) => a.id as string);
   const plan = parsePlan(s.script);
+  if (!plan && claimsV2(s.script)) throw new Error("This lesson needs a repair. Try another chapter for now.");
   if (plan) { const lesson = lessonView(s, plan, child.age_band, await records(store, child.id, ids)); if (!lesson) throw new Error("This lesson isn’t ready for your age yet."); return { sessionId: s.id as string, title: s.title as string, badge: s.unit.badge_name as string, steps: [] as QuestStep[], lesson }; }
   const [ap, ans] = await Promise.all([store.activityRows(child.id), store.responses(child.id, ids)]);
   const doneSet = new Set(ap.map((r) => r.activity_id)); const answers = new Map(ans.map((r) => [r.activity_id, r]));
@@ -184,7 +207,7 @@ export async function answerQuest(store: Store, data: { childId: string; session
   const a = (s.activities as any[]).find((x) => x.id === data.activityId);
   if (!a || a.step === "campfire") throw new Error("That step isn’t part of this chapter.");
   // A lesson step is only ever finished through its own checked path, never through the older "Got it" button.
-  if (isLesson(s) || anyV2(a)) throw new Error("Open this step in the lesson.");
+  if (isLesson(s) || claimsV2(s.script) || anyV2(a)) throw new Error("Open this step in the lesson.");
   const v = a.activity_versions.find((x: any) => x.age_band === child.age_band) ?? a.activity_versions[0];
   if (a.kind === "choice") {
     if (data.choice === undefined) throw new Error("Pick one of the answers.");
@@ -225,28 +248,27 @@ export async function answerLesson(store: Store, data: { childId: string; sessio
   const child = await store.child(data.childId);
   const s = await openSession(store, child.id, data.sessionId);
   const plan = parsePlan(s.script); if (!plan) throw new Error("That chapter isn’t a lesson.");
-  const steps = lessonSteps(s.activities, child.age_band);
+  const steps = readySteps(s, child.age_band);
   const step = steps.find((x) => x.id === data.activityId); if (!step) throw new Error("That step isn’t part of this lesson.");
   const recs = await records(store, child.id, steps.map((x) => x.id));
-  const done = doneOf(steps, recs);
+  const done = doneOf(steps, recs, plan.version);
   if (!stepOpen(steps, done, step.id)) throw new Error("Finish the step before this one first.");
-  const it = step.item, input = data.input, prev = recs.get(step.id) ?? null, now = store.now();
+  const it = step.item, input = data.input, saved = recs.get(step.id), prev = saved?.v===plan.version?saved:null, now = store.now();
   if (input.kind !== it.type) throw new Error("That answer doesn’t fit this step.");
   let rec: StepRecord, correct = true, message = "", changed = true, graded: boolean | null = null;
   if (it.type === "sort" && input.kind === "sort") { const g = gradeSort(it, prev, plan.version, input.card, input.bin, now); rec = g.rec; correct = g.correct; message = g.why; changed = g.changed; graded = g.done ? true : null; }
   else if (it.type === "choice" && input.kind === "choice") { const g = gradeChoice2(it, prev, plan.version, input.choice, now); rec = g.rec; correct = g.correct; message = g.why; changed = g.changed; graded = g.done ? true : false; }
   else if (it.type === "reflect" && input.kind === "reflect") {
     const st = it.starters[input.starter]; if (!st) throw new Error("Pick one to finish your thought.");
-    const own = it.own ? input.text?.trim() : undefined;
-    if (own) { const g = await store.guard(child, own); if (g.decision !== "allowed") return { correct: false, blocked: true, message: g.reply ?? "Let’s try different words.", done: false, finished: false, badge: null as string | null }; }
-    rec = recordPlain(it, prev, plan.version, now, { pick: st.label, ...(own ? { own } : {}) }); changed = !prev?.done;
+    // C1 uses prepared reflection choices. Own words go on the child's paper, not to a paid text-check service.
+    if (input.text?.trim()) throw new Error("Keep your own words on your paper. Pick a thought here.");
+    rec = recordPlain(it, prev, plan.version, now, { pick: st.label }); changed = !prev?.done;
   } else { rec = recordPlain(it, prev, plan.version, now); changed = !prev?.done; }
   if (changed) await store.saveResponse(child.id, step.id, JSON.stringify(rec), graded);
   if (!rec.done) return { correct, message, done: false, finished: false, badge: null as string | null };
-  if (changed) await store.markActivities([{ child_id: child.id, activity_id: step.id }]);
+  await store.markActivities([{ child_id: child.id, activity_id: step.id }]);
   recs.set(step.id, rec);
-  const wasFinished = lessonComplete(steps, done);
-  if (wasFinished || !lessonComplete(steps, doneOf(steps, recs))) return { correct, message, done: true, finished: false, badge: null as string | null };
+  if (!lessonComplete(steps, doneOf(steps, recs, plan.version))) return { correct, message, done: true, finished: false, badge: null as string | null };
   return { correct, message, done: true, ...(await finishSession(store, child.id, s)) };
 }
 

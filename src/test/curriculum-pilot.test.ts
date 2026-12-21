@@ -112,7 +112,7 @@ describe("Lesson answers are checked and recorded by the server", () => {
     const before = JSON.stringify(state.responses); const writes = state.writes;
     await go(store, EXPLORER, "what", { kind: "choice", choice: wrong(item("what", "explorers")) });
     await go(store, EXPLORER, "story", { kind: "story" });
-    expect(JSON.stringify(state.responses)).toBe(before); expect(state.writes).toBe(writes);
+    expect(JSON.stringify(state.responses)).toBe(before); expect(state.writes).toBe(writes + 2);
   });
   it("sorts one card at a time and finishes the step when every card is in its pile", async () => {
     const { store, state } = world(); await play(store, SPROUT, { until: "sort" });
@@ -154,18 +154,23 @@ describe("Lesson answers are checked and recorded by the server", () => {
     await expect(api.completeActivity(store, { childId: EXPLORER.id, activityId: act("make") })).rejects.toThrow("That step needs an answer first.");
     expect(state.writes).toBe(0);
   });
-  it("saves a thought only after the safety check, and never asks Sprouts to type", async () => {
-    const state = emptyState(); const store = memoryStore({ userId: P, kids: [SPROUT, EXPLORER], seasons: [weekTree()], state, guard: (t) => (t.includes("street") ? { decision: "blocked", reply: "Let’s keep that private." } : { decision: "allowed" }) });
-    await play(store, EXPLORER, { until: "reflect" });
-    const blocked = await go(store, EXPLORER, "reflect", { kind: "reflect", starter: 1, text: "I live on Oak street" });
-    expect(blocked).toMatchObject({ blocked: true, done: false, message: "Let’s keep that private." });
-    expect(state.responses.some((r) => r.activity_id === act("reflect"))).toBe(false);
-    await go(store, EXPLORER, "reflect", { kind: "reflect", starter: 1, text: "I will check twice" });
-    expect(parseRecord(state.responses.find((r) => r.activity_id === act("reflect"))!.answer)).toMatchObject({ done: true, own: "I will check twice" });
-    await play(store, SPROUT, { until: "reflect" }); const calls = state.guardCalls;
-    await go(store, SPROUT, "reflect", { kind: "reflect", starter: 0, text: "typed anyway" });
-    expect(state.guardCalls).toBe(calls);
-    expect(parseRecord(state.responses.find((r) => r.child_id === SPROUT.id && r.activity_id === act("reflect"))!.answer)!.own).toBeUndefined();
+  it("keeps reflection as prepared choices and rejects typing before any paid safety check", async () => {
+    const {store,state}=world(); await play(store, EXPLORER, {until:"reflect"});
+    await expect(go(store,EXPLORER,"reflect",{kind:"reflect",starter:1,text:"I live on Oak street"})).rejects.toThrow("Keep your own words on your paper.");
+    expect(state.guardCalls).toBe(0); expect(state.responses.some(r=>r.activity_id===act("reflect"))).toBe(false);
+    await go(store,EXPLORER,"reflect",{kind:"reflect",starter:1});
+    expect(parseRecord(state.responses.find(r=>r.activity_id===act("reflect"))!.answer)).toMatchObject({done:true,pick:item("reflect","explorers").type==='reflect'?'I’ll check answers with another source.':""});
+    expect(state.guardCalls).toBe(0);
+  });
+  it.each(["markActivities","markSession"] as const)("repairs a partial final save after %s fails without rewriting the answer", async method => {
+    const {store,state}=world(); await play(store,EXPLORER,{until:"show3"});
+    const original=store[method]; let fails=true;
+    Object.assign(store,{[method]:async(...args:any[])=>{if(fails){fails=false;throw Error("Temporary save failure");}return (original as any)(...args);}});
+    await expect(go(store,EXPLORER,"show3",{kind:"choice",choice:right(item("show3","explorers"))})).rejects.toThrow("Temporary save failure");
+    const answer=state.responses.find(r=>r.activity_id===act("show3"))!.answer;
+    const r=await go(store,EXPLORER,"show3",{kind:"choice",choice:right(item("show3","explorers"))});
+    expect(r.finished).toBe(true);expect(state.sessions).toHaveLength(1);expect(state.activities.some(a=>a.activity_id===act("show3"))).toBe(true);
+    expect(state.responses.find(r=>r.activity_id===act("show3"))!.answer).toBe(answer);
   });
 });
 
@@ -189,6 +194,20 @@ describe("Finishing is not the same as understanding", () => {
     const view = await api.questChapter(store, { childId: BUILDER.id, sessionId: S });
     expect(view.lesson!.finished).toBe(false); expect(view.lesson!.steps.filter((x) => x.done)).toHaveLength(1);
     await expect(go(store, BUILDER, "show1", { kind: "choice", choice: right(item("show1", "builders")) })).rejects.toThrow("Finish the step before this one first.");
+  });
+  it("ignores a forged format-2 session mark on both the map and family strip", async () => {
+    const {store,state}=world();state.sessions.push({parent_id:P,child_id:EXPLORER.id,session_id:S});
+    expect((await api.questMap(store,EXPLORER.id)).chapters[0]!.state).toBe("current");
+    expect((await api.familyCurriculum(store)).quest[EXPLORER.id]!.done).toBe(0);
+  });
+  it("doesn't borrow another age's content when a track is missing", async()=>{
+    const tree=weekTree();tree.units[0]!.sessions[0]!.activities[1]!.activity_versions=tree.units[0]!.sessions[0]!.activities[1]!.activity_versions.filter(v=>v.age_band!=="sprouts");
+    const {store}=world([tree]);await expect(api.questChapter(store,{childId:SPROUT.id,sessionId:S})).rejects.toThrow("This lesson isn’t ready for your age yet.");
+  });
+  it("keeps a record from an older lesson version out of new evidence",async()=>{
+    const {store,state}=world();await play(store,EXPLORER,{until:"what"});const r=state.responses[0]!;r.answer=JSON.stringify({...JSON.parse(r.answer),v:"older-draft"});
+    const v=await api.questChapter(store,{childId:EXPLORER.id,sessionId:S});expect(v.lesson!.steps[0]!.done).toBe(false);
+    await expect(go(store,EXPLORER,"what",{kind:"choice",choice:0})).rejects.toThrow("Finish the step before this one first.");
   });
   it("ignores a made-up record that is not in the lesson format", () => {
     const st = lessonSteps(weekTree().units[0]!.sessions[0]!.activities, "explorers");

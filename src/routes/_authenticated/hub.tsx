@@ -21,6 +21,7 @@ import { familyOptions } from "@/lib/family.functions";
 import { controlsOptions, saveChildControls } from "@/lib/hub.functions";
 import { DEFAULT_CONTROLS, STRANDS, TIME_LIMITS, type ChildControls } from "@/lib/hub";
 import { familyCurriculumOptions } from "@/lib/curriculum.functions";
+import { ParentWeek } from "@/components/learn/ParentWeek";
 import { welcomeOverviewOptions } from "@/lib/onboarding.functions";
 import { isAdminOptions } from "@/lib/admin.functions";
 import type { ChildProfile } from "@/lib/family";
@@ -71,10 +72,10 @@ function Hub() {
         <QuestStrip quest={cur.quest?.[c.id]} ideas={(cur.ideas??[]).filter((x:any)=>x.childId===c.id)}/>
         <ChildReport child={c}/>
         <details className="mt-4 border-t border-border pt-4"><summary className="cursor-pointer font-semibold">Time &amp; Studio controls</summary><ControlsCard child={c} value={controls[c.id]??DEFAULT_CONTROLS}/></details>
-        <details className="mt-3"><summary className="cursor-pointer text-sm font-semibold">Learning progress</summary><KidCard child={c} badges={cur.badges[c.id]??[]} skills={cur.skills[c.id]??{}} totals={cur.strandTotals}/></details>
+        <details className="mt-3"><summary className="cursor-pointer text-sm font-semibold">Activities finished</summary><KidCard child={c} badges={cur.badges[c.id]??[]} skills={cur.skills[c.id]??{}} totals={cur.strandTotals}/></details>
       </div>)}</div></Section>
       <FamilyGuidance />
-      <ThisWeek current={cur.current}/>
+      {cur.week ? <ParentWeek week={cur.week} kids={family.children} /> : <ThisWeek current={cur.current}/>}
       <section className="border-y border-border py-6"><details><summary className="cursor-pointer font-display text-xl">Family activity history</summary><div className="mt-5"><FamilyHistory kids={family.children}/></div></details></section>
       <section className="space-y-4"><details><summary className="cursor-pointer font-display text-xl">Creations, books &amp; printing</summary><div className="mt-5 space-y-5"><ParentPrints kids={family.children}/><ParentBooks kids={family.children}/><ParentGames/></div></details><details><summary className="cursor-pointer font-semibold">Studio conversations &amp; recently deleted</summary><div className="mt-4"><StudioActivity kids={family.children}/></div></details></section>
       <section className="border-t border-border pt-6"><h2 className="mb-3 text-xl">Account &amp; family</h2><ul className="divide-y divide-border"><SettingRow to="/settings" icon={<Users/>} label="Children & trusted devices" hint="Profiles, secrets and device access"/><SettingRow to="/account" icon={<ShieldCheck/>} label="Your account & consent" hint="Parent details and privacy"/><BillingRow/></ul></section>
@@ -160,7 +161,7 @@ function KidCard({ child, badges, skills, totals }: { child: ChildProfile; badge
     </div>
     <p className="mt-4 flex items-center gap-2 text-sm"><Award className="size-4" />{badges.length ? `${badges.length} badge${badges.length > 1 ? "s" : ""}: ${badges.join(", ")}` : "No badges yet"}</p>
     <div className="mt-4 space-y-2">{STRANDS.map((s) => <div key={s} className="flex items-center gap-3 text-sm"><span className="w-24">{s}</span>{(() => { const k = s.toLowerCase(); const pct = totals[k] ? Math.round(((skills[k] ?? 0) / totals[k]) * 100) : 0; return <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label={`${s} progress`} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} /></div>; })()}</div>)}</div>
-    <p className="mt-2 text-xs text-muted-foreground">Skills fill in as {child.nickname} completes sessions.</p>
+    <p className="mt-2 text-xs text-muted-foreground">These counts show activities finished, not demonstrated skills.</p>
   </div>;
 }
 

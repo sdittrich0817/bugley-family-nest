@@ -42,7 +42,7 @@ export const itemSchema = z.discriminatedUnion("type", [
   z.object({ ...base, type: z.literal("choice"), say: z.string().trim().max(300).optional(), options: z.array(option).min(2).max(4) }),
   z.object({ ...base, type: z.literal("make"), steps: z.array(t(200)).min(1).max(4), keep: t(200) }),
   z.object({ ...base, type: z.literal("connect"), game: t(40), name: t(40), look: t(240) }),
-  z.object({ ...base, type: z.literal("reflect"), starters: z.array(z.object({ label: t(120), piece: z.string().max(40).optional() })).min(2).max(4), own: z.boolean() }),
+  z.object({ ...base, type: z.literal("reflect"), starters: z.array(z.object({ label: t(120), piece: z.string().max(40).optional() })).min(2).max(4), own: z.literal(false) }),
 ]).superRefine((it, ctx) => {
   if (it.type === "sort") { const bins = new Set(it.bins.map((b) => b.key)); if (it.cards.some((c) => !bins.has(c.bin))) ctx.addIssue({ code: "custom", message: "A card points at a pile that isn't there." }); if (new Set(it.cards.map((c) => c.key)).size !== it.cards.length) ctx.addIssue({ code: "custom", message: "Card keys must be different." }); }
   if (it.type === "choice" && it.options.filter((o) => o.correct).length !== 1) ctx.addIssue({ code: "custom", message: "A question needs exactly one right answer." });

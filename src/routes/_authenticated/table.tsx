@@ -12,6 +12,7 @@ import { ChildAvatar } from "@/components/site/ChildAvatar";
 import { Bugley } from "@/components/brand/Bugley";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { ParentWeek } from "@/components/learn/ParentWeek";
 
 export const Route = createFileRoute("/_authenticated/table")({
   head: () => accountHead("Family Table", "Run this week’s Bugley session together on the big screen."),
@@ -28,6 +29,7 @@ function FamilyTable() {
   const s = cur.current as any;
   const [i, setI] = useState(0);
   const [finished, setFinished] = useState(false); useScrollTopOn(`${i}|${finished}`);
+  if (cur.week) return <Shell><header className="px-4 pt-4"><Button asChild variant="ghost"><Link to="/hub"><ArrowLeft />Parent Hub</Link></Button></header><main className="mx-auto w-full max-w-5xl px-4 py-6"><ParentWeek week={cur.week} kids={family.children} table /></main></Shell>;
   if (!s) return <Shell><div className="flex flex-1 flex-col items-center justify-center gap-6 text-center"><Bugley stage="scout" expression="sleepy" size={200} /><p className="text-4xl">No session is ready yet.</p><Button asChild size="lg"><Link to="/hub">Back to Parent Hub</Link></Button></div></Shell>;
   if (finished) return <EndScreen session={s} kids={family.children} />;
   if (s.activities.some((a: any) => a.step === "campfire")) return <Campfire s={s} kids={family.children} onDone={() => setFinished(true)} />;
