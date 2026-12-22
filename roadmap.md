@@ -251,9 +251,9 @@
 - [ ] Final 150 picture files, licence/content confirmation and independent labels — pending human review, second adult and adjudicator.
 
 ## Curriculum 2.0 — C1 (founder accepted Studio/Arcade preview phases as closed)
-- [ ] Finish source-linked reuse/security audit and educator-reviewable 36-week draft blueprint.
-- [ ] Complete Unit 1/Week 1 three-track pilot in existing Quest / Parent Hub / Family Table with synthetic offline fixtures.
-- [ ] Verify full walkthrough/reentry/retry/negative guards at ages 6/8/11, widths 320/390/820/1280; regression/typecheck/build and independent review.
-- [ ] Save content/rubric/portfolio documents and before/after visual evidence; report exact results and limitations; stop before Week 2.
+- [x] Finish source-linked reuse/security audit and educator-reviewable 36-week draft blueprint.
+- [x] Complete Unit 1/Week 1 three-track pilot in existing Quest / Parent Hub / Family Table with synthetic offline fixtures.
+- [x] Verify full walkthrough/reentry/retry/negative guards at ages 6/8/11, widths 320/390/820/1280; regression/typecheck/build and independent review.
+- [x] Save content/rubric/portfolio documents and before/after visual evidence; report exact results and limitations; stop before Week 2.
 - [ ] Production activation is blocked pending separate founder approval: additive pilot content rows and service-only completion permissions (exact SQL proposal; nothing applied in C1).
 - Existing real-device/accessibility/real-AI/security/prelaunch gates stay open. No publication or remaining-week authoring.
